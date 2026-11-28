@@ -24,42 +24,42 @@
 #include <hal/gdma_ll.h>
 #include <hal/lcd_ll.h>
 
-#include "rgb_v2_scanout.h"
-#include "rgb_v2_copy.h"
+#include "rgb_scanout.h"
+#include "rgb_copy.h"
 
 /*****************************************************************************
                           PRIVATE DEFINES / MACROS
 *****************************************************************************/
-#define RGB_V2_LCD_CAM_NODE      DT_NODELABEL(lcd_cam)
-#define RGB_V2_DMA_DEVICE        DEVICE_DT_GET(DT_DMAS_CTLR_BY_NAME(RGB_V2_LCD_CAM_NODE, tx))
-#define RGB_V2_DMA_CHANNEL       DT_DMAS_CELL_BY_NAME(RGB_V2_LCD_CAM_NODE, tx, channel)
-#define RGB_V2_DMA_SLOT          SOC_GDMA_TRIG_PERIPH_LCD0
+#define RGB_LCD_CAM_NODE    DT_NODELABEL(lcd_cam)
+#define RGB_DMA_DEVICE      DEVICE_DT_GET(DT_DMAS_CTLR_BY_NAME(RGB_LCD_CAM_NODE, tx))
+#define RGB_DMA_CHANNEL     DT_DMAS_CELL_BY_NAME(RGB_LCD_CAM_NODE, tx, channel)
+#define RGB_DMA_SLOT        SOC_GDMA_TRIG_PERIPH_LCD0
 
-#define RGB_V2_LCD_BUS          (0U)
-#define RGB_V2_PIXEL_BITS       (16U)
-#define RGB_V2_CLOCK_PRESCALE   (2U)
-#define RGB_V2_CACHE_ALIGN      (64U)
-#define RGB_V2_FIFO_SKIP_BYTES  ((LCD_LL_FIFO_DEPTH + 1U) * sizeof(uint16_t))
-#define RGB_V2_STATS_PERIOD_MS  (1000U)
-#define RGB_V2_WRITE_WAIT_MS    (200U)
-#define RGB_V2_WRITE_RETRY_MS   (1U)
+#define RGB_LCD_BUS         (0U)
+#define RGB_PIXEL_BITS      (16U)
+#define RGB_CLOCK_PRESCALE  (2U)
+#define RGB_CACHE_ALIGN     (64U)
+#define RGB_FIFO_SKIP_BYTES ((LCD_LL_FIFO_DEPTH + 1U) * sizeof(uint16_t))
+#define RGB_STATS_PERIOD_MS (1000U)
+#define RGB_WRITE_WAIT_MS   (200U)
+#define RGB_WRITE_RETRY_MS  (1U)
 
 
-PINCTRL_DT_DEFINE(RGB_V2_LCD_CAM_NODE);
-LOG_MODULE_REGISTER(rgb_v2_scanout, CONFIG_DISPLAY_LOG_LEVEL);
+PINCTRL_DT_DEFINE(RGB_LCD_CAM_NODE);
+LOG_MODULE_REGISTER(rgb_scanout, CONFIG_DISPLAY_LOG_LEVEL);
 
-BUILD_ASSERT((0U == (RGB_V2_HEIGHT % (RGB_V2_BOUNCE_COUNT * RGB_V2_BOUNCE_LINES))),
+BUILD_ASSERT((0U == (RGB_HEIGHT % (RGB_BOUNCE_COUNT * RGB_BOUNCE_LINES))),
              "Frame height must contain a complete number of bounce pairs");
-BUILD_ASSERT((0U == (RGB_V2_BOUNCE_BYTES % RGB_V2_DESC_BYTES)),
+BUILD_ASSERT((0U == (RGB_BOUNCE_BYTES % RGB_DESC_BYTES)),
              "The bounce buffer must contain complete GDMA descriptors");
-BUILD_ASSERT((0U == (RGB_V2_DESC_BYTES % RGB_V2_CACHE_ALIGN)),
+BUILD_ASSERT((0U == (RGB_DESC_BYTES % RGB_CACHE_ALIGN)),
              "Descriptor payload must be 64-byte aligned");
-BUILD_ASSERT((0U == (RGB_V2_FB_BYTES % RGB_V2_CACHE_ALIGN)),
+BUILD_ASSERT((0U == (RGB_FB_BYTES % RGB_CACHE_ALIGN)),
              "PSRAM buffer must have a whole number of cache lines");
-BUILD_ASSERT((RGB_V2_DESC_BYTES <= 4095U), "GDMA descriptor payload is 12 bits");
-BUILD_ASSERT((RGB_V2_FIFO_SKIP_BYTES < RGB_V2_DESC_BYTES),
+BUILD_ASSERT((RGB_DESC_BYTES <= 4095U), "GDMA descriptor payload is 12 bits");
+BUILD_ASSERT((RGB_FIFO_SKIP_BYTES < RGB_DESC_BYTES),
              "LCD FIFO skip must fit inside the first descriptor");
-BUILD_ASSERT((2U == RGB_V2_BOUNCE_COUNT), "This scanout implementation uses two bounce buffers");
+BUILD_ASSERT((2U == RGB_BOUNCE_COUNT), "This scanout implementation uses two bounce buffers");
 
 
 /*****************************************************************************
@@ -73,13 +73,13 @@ BUILD_ASSERT((2U == RGB_V2_BOUNCE_COUNT), "This scanout implementation uses two 
 /*****************************************************************************
                        PRIVATE FUNCTION IMPLEMENTATIONS
 *****************************************************************************/
-static int rgb_v2_init_pins(void)
+static int rgb_init_pins(void)
 {
-    const struct pinctrl_dev_config *pins = PINCTRL_DT_DEV_CONFIG_GET(RGB_V2_LCD_CAM_NODE);
+    const struct pinctrl_dev_config *pins = PINCTRL_DT_DEV_CONFIG_GET(RGB_LCD_CAM_NODE);
     return pinctrl_apply_state(pins, PINCTRL_STATE_DEFAULT);
 }
 
-static int rgb_v2_init_clocks(struct rgb_v2_scanout *scanout)
+static int rgb_init_clocks(struct rgb_scanout *scanout)
 {
     const soc_periph_lcd_clk_src_t source = LCD_CLK_SRC_DEFAULT;
     uint32_t source_hz = 0U;
@@ -88,18 +88,18 @@ static int rgb_v2_init_clocks(struct rgb_v2_scanout *scanout)
     int result = 0;
 
     result = esp_clk_tree_src_get_freq_hz(source, ESP_CLK_TREE_SRC_FREQ_PRECISION_APPROX, &source_hz);
-    if ((ESP_OK != result) || (0U == RGB_V2_PCLK)) {
+    if ((ESP_OK != result) || (0U == RGB_PCLK)) {
         return -EINVAL;
     }
 
-    peripheral_hz = source_hz / RGB_V2_CLOCK_PRESCALE;
-    divider = DIV_ROUND_UP(peripheral_hz, RGB_V2_PCLK);
+    peripheral_hz = source_hz / RGB_CLOCK_PRESCALE;
+    divider = DIV_ROUND_UP(peripheral_hz, RGB_PCLK);
     if ((0U == divider) || (divider > LCD_LL_PCLK_DIV_MAX)) {
         return -EINVAL;
     }
 
     lcd_ll_select_clk_src(scanout->hal.dev, source);
-    lcd_ll_set_group_clock_coeff(scanout->hal.dev, RGB_V2_CLOCK_PRESCALE, 0, 0);
+    lcd_ll_set_group_clock_coeff(scanout->hal.dev, RGB_CLOCK_PRESCALE, 0, 0);
     lcd_ll_set_pixel_clock_prescale(scanout->hal.dev, divider);
 
     LOG_INF("Clock source=%u Hz, LCD=%u Hz, PCLK=%u Hz",
@@ -108,11 +108,11 @@ static int rgb_v2_init_clocks(struct rgb_v2_scanout *scanout)
     return 0;
 }
 
-static void rgb_v2_init_timings(struct rgb_v2_scanout *scanout)
+static void rgb_init_timings(struct rgb_scanout *scanout)
 {
     lcd_cam_dev_t *lcd = scanout->hal.dev;
 
-    lcd_ll_set_dma_read_stride(lcd, RGB_V2_PIXEL_BITS);
+    lcd_ll_set_dma_read_stride(lcd, RGB_PIXEL_BITS);
     lcd_ll_set_clock_idle_level(lcd, false);
     lcd_ll_set_pixel_clock_edge(lcd, true);
     lcd_ll_enable_rgb_mode(lcd, true);
@@ -121,12 +121,12 @@ static void rgb_v2_init_timings(struct rgb_v2_scanout *scanout)
     lcd_ll_enable_output_always_on(lcd, true);
     lcd_ll_set_idle_level(lcd, true, true, false);
     lcd_ll_set_blank_cycles(lcd, 1, 1);
-    lcd_ll_set_horizontal_timing(lcd, DT_PROP(RGB_V2_DT_TIMINGS, hsync_len),
-                                 DT_PROP(RGB_V2_DT_TIMINGS, hback_porch),
-                                 RGB_V2_WIDTH, DT_PROP(RGB_V2_DT_TIMINGS, hfront_porch));
-    lcd_ll_set_vertical_timing(lcd, DT_PROP(RGB_V2_DT_TIMINGS, vsync_len),
-                               DT_PROP(RGB_V2_DT_TIMINGS, vback_porch),
-                               RGB_V2_HEIGHT, DT_PROP(RGB_V2_DT_TIMINGS, vfront_porch));
+    lcd_ll_set_horizontal_timing(lcd, DT_PROP(RGB_DT_TIMINGS, hsync_len),
+                                 DT_PROP(RGB_DT_TIMINGS, hback_porch),
+                                 RGB_WIDTH, DT_PROP(RGB_DT_TIMINGS, hfront_porch));
+    lcd_ll_set_vertical_timing(lcd, DT_PROP(RGB_DT_TIMINGS, vsync_len),
+                               DT_PROP(RGB_DT_TIMINGS, vback_porch),
+                               RGB_HEIGHT, DT_PROP(RGB_DT_TIMINGS, vfront_porch));
     lcd_ll_enable_output_hsync_in_porch_region(lcd, true);
     lcd_ll_set_hsync_position(lcd, 0);
     lcd_ll_enable_auto_next_frame(lcd, true);
@@ -134,31 +134,31 @@ static void rgb_v2_init_timings(struct rgb_v2_scanout *scanout)
     lcd_ll_set_data_delay_ticks(lcd, 0);
 }
 
-static int rgb_v2_init_lcd(struct rgb_v2_scanout *scanout)
+static int rgb_init_lcd(struct rgb_scanout *scanout)
 {
     int result = 0;
 
-    lcd_ll_enable_bus_clock(RGB_V2_LCD_BUS, true);
-    lcd_ll_reset_register(RGB_V2_LCD_BUS);
-    scanout->hal.dev = LCD_LL_GET_HW(RGB_V2_LCD_BUS);
+    lcd_ll_enable_bus_clock(RGB_LCD_BUS, true);
+    lcd_ll_reset_register(RGB_LCD_BUS);
+    scanout->hal.dev = LCD_LL_GET_HW(RGB_LCD_BUS);
     lcd_ll_enable_output_always_on(scanout->hal.dev, false);
 
-    result = rgb_v2_init_clocks(scanout);
+    result = rgb_init_clocks(scanout);
     if (0 != result) {
         return result;
     }
 
     lcd_ll_reset(scanout->hal.dev);
     lcd_ll_fifo_reset(scanout->hal.dev);
-    rgb_v2_init_timings(scanout);
+    rgb_init_timings(scanout);
     return 0;
 }
 
-static void rgb_v2_free_frames(struct rgb_v2_scanout *scanout)
+static void rgb_free_frames(struct rgb_scanout *scanout)
 {
     uint8_t index = 0U;
 
-    for (index = 0U; index < RGB_V2_FRAME_COUNT; ++index) {
+    for (index = 0U; index < RGB_FRAME_COUNT; ++index) {
         if (NULL != scanout->frame_psram[index]) {
             shared_multi_heap_free(scanout->frame_psram[index]);
             scanout->frame_psram[index] = NULL;
@@ -166,28 +166,28 @@ static void rgb_v2_free_frames(struct rgb_v2_scanout *scanout)
     }
 }
 
-static int rgb_v2_init_frames(struct rgb_v2_scanout *scanout)
+static int rgb_init_frames(struct rgb_scanout *scanout)
 {
     uint8_t index = 0U;
 
-    for (index = 0U; index < RGB_V2_FRAME_COUNT; ++index) {
+    for (index = 0U; index < RGB_FRAME_COUNT; ++index) {
         scanout->frame_psram[index] = shared_multi_heap_aligned_alloc(SMH_REG_ATTR_EXTERNAL, 
-                                                                      RGB_V2_CACHE_ALIGN, RGB_V2_FB_BYTES);
+                                                                      RGB_CACHE_ALIGN, RGB_FB_BYTES);
         if (NULL == scanout->frame_psram[index]) {
-            rgb_v2_free_frames(scanout);
+            rgb_free_frames(scanout);
             return -ENOMEM;
         }
-        if (0U != ((uintptr_t)scanout->frame_psram[index] % RGB_V2_CACHE_ALIGN)) {
-            rgb_v2_free_frames(scanout);
+        if (0U != ((uintptr_t)scanout->frame_psram[index] % RGB_CACHE_ALIGN)) {
+            rgb_free_frames(scanout);
             return -EINVAL;
         }
 
-        memset(scanout->frame_psram[index], 0, RGB_V2_FB_BYTES);
+        memset(scanout->frame_psram[index], 0, RGB_FB_BYTES);
 
         if (0U == index) {
-            int result = sys_cache_data_flush_range(scanout->frame_psram[index], RGB_V2_FB_BYTES);
+            int result = sys_cache_data_flush_range(scanout->frame_psram[index], RGB_FB_BYTES);
             if (0 != result) {
-                rgb_v2_free_frames(scanout);
+                rgb_free_frames(scanout);
                 return result;
             }
         }
@@ -195,22 +195,21 @@ static int rgb_v2_init_frames(struct rgb_v2_scanout *scanout)
     return 0;
 }
 
-static void rgb_v2_copy_lines(struct rgb_v2_scanout *scanout, uint8_t index)
+static void rgb_copy_lines(struct rgb_scanout *scanout, uint8_t index)
 {
-    const size_t offset = (size_t)scanout->next_line * RGB_V2_WIDTH;
-    const uint8_t active = rgb_v2_frames_active(&scanout->frames);
+    const size_t offset = (size_t)scanout->next_line * RGB_WIDTH;
+    const uint8_t active = rgb_frames_active(&scanout->frames);
     const uint32_t start_cycles = k_cycle_get_32();
     uint32_t cycles = 0U;
 
-    rgb_v2_copy_bounce(scanout->bounce[index], &scanout->frame_psram[active][offset],
-                       RGB_V2_BOUNCE_BYTES);
-    scanout->next_line = (scanout->next_line + RGB_V2_BOUNCE_LINES) % RGB_V2_HEIGHT;
+    rgb_copy_bounce(scanout->bounce[index], &scanout->frame_psram[active][offset], RGB_BOUNCE_BYTES);
+    scanout->next_line = (scanout->next_line + RGB_BOUNCE_LINES) % RGB_HEIGHT;
     
     cycles = k_cycle_get_32() - start_cycles;
     if (cycles > scanout->refill_max_cycles) {
         scanout->refill_max_cycles = cycles;
     }
-#if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
+#if defined(CONFIG_ESP32_LCD_RGB_STATS)
     if ((0U == scanout->refill_samples) || (cycles < scanout->refill_min_cycles)) {
         scanout->refill_min_cycles = cycles;
     }
@@ -219,34 +218,34 @@ static void rgb_v2_copy_lines(struct rgb_v2_scanout *scanout, uint8_t index)
 #endif
 }
 
-static int rgb_v2_prime_locked(struct rgb_v2_scanout *scanout)
+static int rgb_prime_locked(struct rgb_scanout *scanout)
 {
     int result = 0;
 
-    rgb_v2_bounce_reset(&scanout->ownership);
+    rgb_bounce_reset(&scanout->ownership);
     scanout->next_line = 0U;
     scanout->eof_in_frame = 0U;
 
-    rgb_v2_copy_lines(scanout, 0U);
-    result = rgb_v2_bounce_mark_ready(&scanout->ownership, 0U);
+    rgb_copy_lines(scanout, 0U);
+    result = rgb_bounce_mark_ready(&scanout->ownership, 0U);
     if (0 != result) {
         return result;
     }
 
-    rgb_v2_copy_lines(scanout, 1U);
-    result = rgb_v2_bounce_mark_ready(&scanout->ownership, 1U);
+    rgb_copy_lines(scanout, 1U);
+    result = rgb_bounce_mark_ready(&scanout->ownership, 1U);
     if (0 != result) {
         return result;
     }
     
-    return rgb_v2_bounce_start(&scanout->ownership, 0U);
+    return rgb_bounce_start(&scanout->ownership, 0U);
 }
 
-static void rgb_v2_dma_callback(const struct device *device, void *user_data,
-                                uint32_t channel, int status)
+static void rgb_dma_callback(const struct device *device, void *user_data,
+                             uint32_t channel, int status)
 {
-    struct rgb_v2_scanout *scanout = user_data;
-    struct rgb_v2_refill_token token = {0};
+    struct rgb_scanout *scanout = user_data;
+    struct rgb_refill_token token = {0};
     k_spinlock_key_t key;
     uint8_t completed = 0U;
     int result = 0;
@@ -267,11 +266,11 @@ static void rgb_v2_dma_callback(const struct device *device, void *user_data,
         k_spin_unlock(&scanout->state_lock, key);
         return;
     }
-    completed = (uint8_t)(scanout->eof_in_frame % RGB_V2_BOUNCE_COUNT);
+    completed = (uint8_t)(scanout->eof_in_frame % RGB_BOUNCE_COUNT);
 
-    result = rgb_v2_bounce_eof(&scanout->ownership, completed);
+    result = rgb_bounce_eof(&scanout->ownership, completed);
     if (0 == result) {
-        result = rgb_v2_bounce_refill_begin(&scanout->ownership, completed, &token);
+        result = rgb_bounce_refill_begin(&scanout->ownership, completed, &token);
     }
     if (0 == result) {
         /*
@@ -281,18 +280,18 @@ static void rgb_v2_dma_callback(const struct device *device, void *user_data,
          * The current frame's tail is already in the other DMA-owned bounce.
          */
         if (0U == scanout->next_line) {
-            latch_result = rgb_v2_frames_latch_at_wrap(&scanout->frames);
+            latch_result = rgb_frames_latch_at_wrap(&scanout->frames);
             if ((0 != latch_result) && (-ENOENT != latch_result)) {
                 result = latch_result;
             }
         }
         if (0 == result) {
-            rgb_v2_copy_lines(scanout, completed);
-            result = rgb_v2_bounce_refill_finish(&scanout->ownership, &token, true);
+            rgb_copy_lines(scanout, completed);
+            result = rgb_bounce_refill_finish(&scanout->ownership, &token, true);
         }
     }
     if (0 != result) {
-#if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
+#if defined(CONFIG_ESP32_LCD_RGB_STATS)
         scanout->pipeline_errors++;
         scanout->last_pipeline_error = result;
 #endif
@@ -305,28 +304,28 @@ static void rgb_v2_dma_callback(const struct device *device, void *user_data,
     k_spin_unlock(&scanout->state_lock, key);
 }
 
-static void rgb_v2_ring_init(struct rgb_v2_scanout *scanout)
+static void rgb_ring_init(struct rgb_scanout *scanout)
 {
     uint32_t desc = 0U;
     uint32_t index = 0U;
     uint32_t offset = 0U;
 
     memset(scanout->descriptors, 0, sizeof(scanout->descriptors));
-    for (desc = 0U; desc < RGB_V2_DESC_COUNT; ++desc) {
-        index = desc / RGB_V2_DESCS_PER_BOUNCE;
-        offset = (desc % RGB_V2_DESCS_PER_BOUNCE) * RGB_V2_DESC_BYTES;
+    for (desc = 0U; desc < RGB_DESC_COUNT; ++desc) {
+        index = desc / RGB_DESCS_PER_BOUNCE;
+        offset = (desc % RGB_DESCS_PER_BOUNCE) * RGB_DESC_BYTES;
         scanout->descriptors[desc].buffer = &scanout->bounce[index][offset];
-        scanout->descriptors[desc].dw0.size = RGB_V2_DESC_BYTES;
-        scanout->descriptors[desc].dw0.length = RGB_V2_DESC_BYTES;
+        scanout->descriptors[desc].dw0.size = RGB_DESC_BYTES;
+        scanout->descriptors[desc].dw0.length = RGB_DESC_BYTES;
         scanout->descriptors[desc].dw0.owner = DMA_DESCRIPTOR_BUFFER_OWNER_DMA;
-        scanout->descriptors[desc].dw0.suc_eof = (0U == ((desc + 1U) % RGB_V2_DESCS_PER_BOUNCE));
-        scanout->descriptors[desc].next = &scanout->descriptors[(desc + 1U) % RGB_V2_DESC_COUNT];
+        scanout->descriptors[desc].dw0.suc_eof = (0U == ((desc + 1U) % RGB_DESCS_PER_BOUNCE));
+        scanout->descriptors[desc].next = &scanout->descriptors[(desc + 1U) % RGB_DESC_COUNT];
     }
 
     memset(&scanout->restart_descriptor, 0, sizeof(scanout->restart_descriptor));
-    scanout->restart_descriptor.buffer = &scanout->bounce[0][RGB_V2_FIFO_SKIP_BYTES];
-    scanout->restart_descriptor.dw0.size = RGB_V2_DESC_BYTES - RGB_V2_FIFO_SKIP_BYTES;
-    scanout->restart_descriptor.dw0.length = RGB_V2_DESC_BYTES - RGB_V2_FIFO_SKIP_BYTES;
+    scanout->restart_descriptor.buffer = &scanout->bounce[0][RGB_FIFO_SKIP_BYTES];
+    scanout->restart_descriptor.dw0.size = RGB_DESC_BYTES - RGB_FIFO_SKIP_BYTES;
+    scanout->restart_descriptor.dw0.length = RGB_DESC_BYTES - RGB_FIFO_SKIP_BYTES;
     scanout->restart_descriptor.dw0.owner = DMA_DESCRIPTOR_BUFFER_OWNER_DMA;
     scanout->restart_descriptor.dw0.suc_eof = 0;
     scanout->restart_descriptor.next = &scanout->descriptors[1];
@@ -335,12 +334,12 @@ static void rgb_v2_ring_init(struct rgb_v2_scanout *scanout)
     (void)sys_cache_data_flush_range(&scanout->restart_descriptor, sizeof(scanout->restart_descriptor));
 }
 
-static int rgb_v2_init_gdma(struct rgb_v2_scanout *scanout)
+static int rgb_init_gdma(struct rgb_scanout *scanout)
 {
     int result = 0;
 
-    scanout->dma_dev = RGB_V2_DMA_DEVICE;
-    scanout->dma_channel = RGB_V2_DMA_CHANNEL;
+    scanout->dma_dev = RGB_DMA_DEVICE;
+    scanout->dma_channel = RGB_DMA_CHANNEL;
     if (0U == (scanout->dma_channel & 1U)) {
         return -EINVAL;
     }
@@ -354,11 +353,11 @@ static int rgb_v2_init_gdma(struct rgb_v2_scanout *scanout)
     scanout->setup_block.source_address = (uintptr_t)&scanout->bounce[0][0];
     scanout->setup_block.block_size = sizeof(uint32_t);
     scanout->dma_cfg.channel_direction = MEMORY_TO_PERIPHERAL;
-    scanout->dma_cfg.channel_priority = CONFIG_ESP32_LCD_RGB_V2_LCD_TX_PRIORITY;
-    scanout->dma_cfg.dma_slot = RGB_V2_DMA_SLOT;
+    scanout->dma_cfg.channel_priority = CONFIG_ESP32_LCD_RGB_LCD_TX_PRIORITY;
+    scanout->dma_cfg.dma_slot = RGB_DMA_SLOT;
     scanout->dma_cfg.block_count = 1U;
     scanout->dma_cfg.head_block = &scanout->setup_block;
-    scanout->dma_cfg.dma_callback = rgb_v2_dma_callback;
+    scanout->dma_cfg.dma_callback = rgb_dma_callback;
     scanout->dma_cfg.user_data = scanout;
 
     result = dma_config(scanout->dma_dev, scanout->dma_channel, &scanout->dma_cfg);
@@ -370,11 +369,11 @@ static int rgb_v2_init_gdma(struct rgb_v2_scanout *scanout)
             (unsigned int)scanout->dma_channel,
             (unsigned int)(scanout->dma_channel / 2U),
             (unsigned int)scanout->dma_cfg.channel_priority,
-            (unsigned int)RGB_V2_DESC_COUNT, (unsigned int)RGB_V2_BOUNCE_BYTES);
+            (unsigned int)RGB_DESC_COUNT, (unsigned int)RGB_BOUNCE_BYTES);
     return 0;
 }
 
-static void rgb_v2_recover_locked(struct rgb_v2_scanout *scanout)
+static void rgb_recover_locked(struct rgb_scanout *scanout)
 {
     const uint32_t hw = scanout->dma_channel / 2U;
     int result = 0;
@@ -383,7 +382,7 @@ static void rgb_v2_recover_locked(struct rgb_v2_scanout *scanout)
     gdma_ll_tx_reset_channel(&GDMA, hw);
     gdma_ll_tx_clear_interrupt_status(&GDMA, hw, GDMA_LL_EVENT_TX_EOF);
 
-    result = rgb_v2_prime_locked(scanout);
+    result = rgb_prime_locked(scanout);
     if (0 != result) {
         scanout->recovery_needed = true;
         return;
@@ -395,9 +394,9 @@ static void rgb_v2_recover_locked(struct rgb_v2_scanout *scanout)
     scanout->recoveries++;
 }
 
-static void rgb_v2_vsync_irq(void *argument)
+static void rgb_vsync_irq(void *argument)
 {
-    struct rgb_v2_scanout *scanout = argument;
+    struct rgb_scanout *scanout = argument;
     const uint32_t status = lcd_ll_get_interrupt_status(scanout->hal.dev);
     k_spinlock_key_t key;
     bool short_frame = false;
@@ -410,11 +409,11 @@ static void rgb_v2_vsync_irq(void *argument)
 
     key = k_spin_lock(&scanout->state_lock);
     scanout->vsync_total++;
-    short_frame = (scanout->eof_in_frame < RGB_V2_EOF_PER_FRAME);
+    short_frame = (scanout->eof_in_frame < RGB_EOF_PER_FRAME);
     pending_fault = (true == scanout->recovery_needed);
-#if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
+#if defined(CONFIG_ESP32_LCD_RGB_STATS)
     scanout->last_vsync_eof = scanout->eof_in_frame;
-    if (scanout->eof_in_frame > RGB_V2_EOF_PER_FRAME) {
+    if (scanout->eof_in_frame > RGB_EOF_PER_FRAME) {
         scanout->overfull_vsync_frames++;
     }
     if (true == short_frame) {
@@ -433,19 +432,19 @@ static void rgb_v2_vsync_irq(void *argument)
     }
 #endif
     if ((true == pending_fault) || (true == short_frame)) {
-        rgb_v2_recover_locked(scanout);
+        rgb_recover_locked(scanout);
     }
 
     scanout->eof_in_frame = 0U;
     k_spin_unlock(&scanout->state_lock, key);
 }
 
-static int rgb_v2_init_vsync_irq(struct rgb_v2_scanout *scanout)
+static int rgb_init_vsync_irq(struct rgb_scanout *scanout)
 {
     int result = 0;
 
     result = esp_intr_alloc(ETS_LCD_CAM_INTR_SOURCE, ESP_INTR_FLAG_INTRDISABLED,
-                            rgb_v2_vsync_irq, scanout, &scanout->vsync_irq);
+                            rgb_vsync_irq, scanout, &scanout->vsync_irq);
     if (ESP_OK != result) {
         return -EIO;
     }
@@ -463,7 +462,7 @@ static int rgb_v2_init_vsync_irq(struct rgb_v2_scanout *scanout)
     return 0;
 }
 
-static void rgb_v2_start(struct rgb_v2_scanout *scanout)
+static void rgb_start(struct rgb_scanout *scanout)
 {
     const uint32_t hw = scanout->dma_channel / 2U;
     lcd_cam_dev_t *lcd = scanout->hal.dev;
@@ -482,11 +481,11 @@ static void rgb_v2_start(struct rgb_v2_scanout *scanout)
     lcd_ll_start(lcd);
 }
 
-#if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
-static void rgb_v2_stats_work(struct k_work *work)
+#if defined(CONFIG_ESP32_LCD_RGB_STATS)
+static void rgb_stats_work(struct k_work *work)
 {
     struct k_work_delayable *delayable = k_work_delayable_from_work(work);
-    struct rgb_v2_scanout *scanout = CONTAINER_OF(delayable, struct rgb_v2_scanout, stats_work);
+    struct rgb_scanout *scanout = CONTAINER_OF(delayable, struct rgb_scanout, stats_work);
     k_spinlock_key_t key;
     uint32_t eof = 0U;
     uint32_t vsync = 0U;
@@ -546,12 +545,12 @@ static void rgb_v2_stats_work(struct k_work *work)
     max_short_eof = scanout->max_short_eof;
     k_spin_unlock(&scanout->state_lock, key);
 
-    LOG_INF("v2: EOF=%u VSYNC=%u recoveries=%u dma_err=%u misses=%u refill_max=%u us",
+    LOG_INF("EOF=%u VSYNC=%u recoveries=%u dma_err=%u misses=%u refill_max=%u us",
             (unsigned int)eof, (unsigned int)vsync, (unsigned int)recoveries,
             (unsigned int)errors, (unsigned int)misses,
             (unsigned int)k_cyc_to_us_floor32(max_cycles));
-    LOG_INF("v2 refill: backend=%s samples=%u min=%u avg=%u max=%u us",
-#if defined(CONFIG_ESP32_LCD_RGB_V2_COPY_PIE)
+    LOG_INF("Refill: backend=%s samples=%u min=%u avg=%u max=%u us",
+#if defined(CONFIG_ESP32_LCD_RGB_COPY_PIE)
             "PIE",
 #else
             "memcpy",
@@ -559,29 +558,29 @@ static void rgb_v2_stats_work(struct k_work *work)
             (unsigned int)refill_samples,
             (unsigned int)k_cyc_to_us_floor32(min_cycles),
             (unsigned int)((0U != refill_samples) ?
-                               (k_cyc_to_us_floor64(refill_sum_cycles / refill_samples)) : (0U)),
+                           (k_cyc_to_us_floor64(refill_sum_cycles / refill_samples)) : (0U)),
             (unsigned int)k_cyc_to_us_floor32(max_cycles));
-    LOG_INF("v2 FB: scan=%u queued=%d drawing=%d acquired=%u submitted=%u "
+    LOG_INF("FB: scan=%u queued=%d drawing=%d acquired=%u submitted=%u "
             "latched=%u released=%u",
             (unsigned int)active,
-            (RGB_V2_FRAME_NO_PENDING == pending) ? (-1) : ((int)pending),
-            (RGB_V2_FRAME_NO_PENDING == drawing) ? (-1) : ((int)drawing),
+            (RGB_FRAME_NO_PENDING == pending) ? (-1) : ((int)pending),
+            (RGB_FRAME_NO_PENDING == drawing) ? (-1) : ((int)drawing),
             (unsigned int)acquisitions, (unsigned int)requested,
             (unsigned int)latched, (unsigned int)releases);
-    LOG_INF("v2 recovery: short=%u pending=%u pipeline=%u last_err=%d "
+    LOG_INF("Recovery: short=%u pending=%u pipeline=%u last_err=%d "
             "eof=%u/%u over=%u last_short=%u min=%u max=%u",
             (unsigned int)short_vsync, (unsigned int)pending_fault,
             (unsigned int)pipeline_errors, (int)last_pipeline_error,
-            (unsigned int)last_vsync_eof, (unsigned int)RGB_V2_EOF_PER_FRAME,
+            (unsigned int)last_vsync_eof, (unsigned int)RGB_EOF_PER_FRAME,
             (unsigned int)overfull, (unsigned int)last_short_eof,
             (unsigned int)min_short_eof, (unsigned int)max_short_eof);
-    (void)k_work_reschedule(&scanout->stats_work, K_MSEC(RGB_V2_STATS_PERIOD_MS));
+    (void)k_work_reschedule(&scanout->stats_work, K_MSEC(RGB_STATS_PERIOD_MS));
 }
 #endif
 
-static int rgb_v2_scanout_wait_for_submit(struct rgb_v2_scanout *scanout)
+static int rgb_scanout_wait_for_submit(struct rgb_scanout *scanout)
 {
-    const int64_t deadline = k_uptime_get() + RGB_V2_WRITE_WAIT_MS;
+    const int64_t deadline = k_uptime_get() + RGB_WRITE_WAIT_MS;
     k_spinlock_key_t key;
     bool queue_available = false;
     int result = -ETIMEDOUT;
@@ -591,15 +590,15 @@ static int rgb_v2_scanout_wait_for_submit(struct rgb_v2_scanout *scanout)
      */
     while (k_uptime_get() < deadline) {
         key = k_spin_lock(&scanout->state_lock);
-        queue_available = (RGB_V2_FRAME_NO_PENDING == scanout->frames.pending_index);
+        queue_available = (RGB_FRAME_NO_PENDING == scanout->frames.pending_index);
         k_spin_unlock(&scanout->state_lock, key);
         if (true == queue_available) {
-            result = rgb_v2_scanout_submit(scanout, scanout->write_index);
+            result = rgb_scanout_submit(scanout, scanout->write_index);
             if (-EBUSY != result) {
                 return result;
             }
         }
-        k_sleep(K_MSEC(RGB_V2_WRITE_RETRY_MS));
+        k_sleep(K_MSEC(RGB_WRITE_RETRY_MS));
     }
     return -ETIMEDOUT;
 }
@@ -608,18 +607,18 @@ static int rgb_v2_scanout_wait_for_submit(struct rgb_v2_scanout *scanout)
  * become writable while this lease exists, even if VSYNC changes its role.
  * Do not perform PSRAM copies while holding state_lock (LCD ISR uses it).
  */
-static int rgb_v2_scanout_begin_partial(struct rgb_v2_scanout *scanout)
+static int rgb_scanout_begin_partial(struct rgb_scanout *scanout)
 {
     k_spinlock_key_t key;
-    uint8_t destination = RGB_V2_FRAME_NO_PENDING;
-    uint8_t source = RGB_V2_FRAME_NO_PENDING;
+    uint8_t destination = RGB_FRAME_NO_PENDING;
+    uint8_t source = RGB_FRAME_NO_PENDING;
     int result = 0;
 
     key = k_spin_lock(&scanout->state_lock);
-    result = rgb_v2_frames_acquire(&scanout->frames, &destination);
+    result = rgb_frames_acquire(&scanout->frames, &destination);
 
     if (0 == result) {
-        source = (RGB_V2_FRAME_NO_PENDING != scanout->frames.pending_index) ?
+        source = (RGB_FRAME_NO_PENDING != scanout->frames.pending_index) ?
                  (scanout->frames.pending_index) : (scanout->frames.active_index);
         scanout->write_is_partial = true;
     }
@@ -629,16 +628,16 @@ static int rgb_v2_scanout_begin_partial(struct rgb_v2_scanout *scanout)
         return result;
     }
 
-    if ((RGB_V2_FRAME_COUNT <= source) || (source == destination)) {
-        (void)rgb_v2_scanout_cancel(scanout, destination);
+    if ((RGB_FRAME_COUNT <= source) || (source == destination)) {
+        (void)rgb_scanout_cancel(scanout, destination);
         return -EFAULT;
     }
 
-    result = rgb_v2_dirty_sync(&scanout->dirty, destination,
-                               scanout->frame_psram[source],
-                               scanout->frame_psram[destination]);
+    result = rgb_dirty_sync(&scanout->dirty, destination,
+                            scanout->frame_psram[source],
+                            scanout->frame_psram[destination]);
     if (0 != result) {
-        (void)rgb_v2_scanout_cancel(scanout, destination);
+        (void)rgb_scanout_cancel(scanout, destination);
         return result;
     }
 
@@ -651,7 +650,7 @@ static int rgb_v2_scanout_begin_partial(struct rgb_v2_scanout *scanout)
 /*****************************************************************************
                            INTERFACE IMPLEMENTATION
 *****************************************************************************/
-int rgb_v2_scanout_init(struct rgb_v2_scanout *scanout)
+int rgb_scanout_init(struct rgb_scanout *scanout)
 {
     int result = 0;
 
@@ -660,37 +659,37 @@ int rgb_v2_scanout_init(struct rgb_v2_scanout *scanout)
     }
 
     LOG_INF("Scanout: %ux%u @ %u Hz, %u rows/bounce",
-            (unsigned int)RGB_V2_WIDTH, (unsigned int)RGB_V2_HEIGHT,
-            (unsigned int)RGB_V2_PCLK, (unsigned int)RGB_V2_BOUNCE_LINES);
+            (unsigned int)RGB_WIDTH, (unsigned int)RGB_HEIGHT,
+            (unsigned int)RGB_PCLK, (unsigned int)RGB_BOUNCE_LINES);
 
-    result = rgb_v2_copy_self_test();
+    result = rgb_copy_self_test();
     if (0 != result) {
         LOG_ERR("Bounce copy self-test failed (%d)", result);
         return result;
     }
 
-    result = rgb_v2_init_pins();
+    result = rgb_init_pins();
     if (0 != result) {
         LOG_ERR("Failed to configure LCD pins (%d)", result);
         return result;
     }
 
-    result = rgb_v2_init_lcd(scanout);
+    result = rgb_init_lcd(scanout);
     if (0 != result) {
         LOG_ERR("Failed to initialize LCD_CAM (%d)", result);
         return result;
     }
 
-    result = rgb_v2_init_frames(scanout);
+    result = rgb_init_frames(scanout);
     if (0 != result) {
         LOG_ERR("Failed to allocate PSRAM framebuffers (%d)", result);
         return result;
     }
 
-    rgb_v2_frames_init(&scanout->frames);
-    result = rgb_v2_dirty_init(&scanout->dirty, RGB_V2_WIDTH, RGB_V2_HEIGHT);
+    rgb_frames_init(&scanout->frames);
+    result = rgb_dirty_init(&scanout->dirty, RGB_WIDTH, RGB_HEIGHT);
     if (0 != result) {
-        rgb_v2_free_frames(scanout);
+        rgb_free_frames(scanout);
         return result;
     }
 
@@ -698,41 +697,40 @@ int rgb_v2_scanout_init(struct rgb_v2_scanout *scanout)
     scanout->write_open = false;
     scanout->write_is_partial = false;
 
-    result = rgb_v2_init_gdma(scanout);
+    result = rgb_init_gdma(scanout);
     if (0 == result) {
-        rgb_v2_ring_init(scanout);
-        result = rgb_v2_prime_locked(scanout);
+        rgb_ring_init(scanout);
+        result = rgb_prime_locked(scanout);
     }
     if (0 == result) {
-        result = rgb_v2_init_vsync_irq(scanout);
+        result = rgb_init_vsync_irq(scanout);
     }
     if (0 != result) {
         LOG_ERR("Scanout setup failed (%d)", result);
-        rgb_v2_free_frames(scanout);
+        rgb_free_frames(scanout);
         return result;
     }
 
-#if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
-    k_work_init_delayable(&scanout->stats_work, rgb_v2_stats_work);
+#if defined(CONFIG_ESP32_LCD_RGB_STATS)
+    k_work_init_delayable(&scanout->stats_work, rgb_stats_work);
 #endif
-    rgb_v2_start(scanout);
-#if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
-    (void)k_work_reschedule(&scanout->stats_work, K_MSEC(RGB_V2_STATS_PERIOD_MS));
+    rgb_start(scanout);
+#if defined(CONFIG_ESP32_LCD_RGB_STATS)
+    (void)k_work_reschedule(&scanout->stats_work, K_MSEC(RGB_STATS_PERIOD_MS));
 #endif
-#if defined(CONFIG_ESP32_LCD_RGB_V2_COPY_PIE)
-    LOG_INF("v2 bounce refill: ESP32-S3 PIE 128-bit copy");
+#if defined(CONFIG_ESP32_LCD_RGB_COPY_PIE)
+    LOG_INF("Bounce refill: ESP32-S3 PIE 128-bit copy");
 #else
-    LOG_INF("v2 bounce refill: CPU memcpy");
+    LOG_INF("Bounce refill: CPU memcpy");
 #endif
-    LOG_INF("v2 triple-frame scanout started; partial display_write() enabled");
+    LOG_INF("Triple-frame scanout started; partial display_write() enabled");
     return 0;
 }
 
-int rgb_v2_scanout_acquire(struct rgb_v2_scanout *scanout, uint8_t *index,
-                           uint16_t **pixels)
+int rgb_scanout_acquire(struct rgb_scanout *scanout, uint8_t *index, uint16_t **pixels)
 {
     k_spinlock_key_t key;
-    uint8_t acquired = RGB_V2_FRAME_NO_PENDING;
+    uint8_t acquired = RGB_FRAME_NO_PENDING;
     int result = 0;
 
     if ((NULL == scanout) || (NULL == index) || (NULL == pixels)) {
@@ -740,7 +738,7 @@ int rgb_v2_scanout_acquire(struct rgb_v2_scanout *scanout, uint8_t *index,
     }
 
     key = k_spin_lock(&scanout->state_lock);
-    result = rgb_v2_frames_acquire(&scanout->frames, &acquired);
+    result = rgb_frames_acquire(&scanout->frames, &acquired);
     k_spin_unlock(&scanout->state_lock, key);
     if (0 == result) {
         *index = acquired;
@@ -750,12 +748,12 @@ int rgb_v2_scanout_acquire(struct rgb_v2_scanout *scanout, uint8_t *index,
     return result;
 }
 
-int rgb_v2_scanout_submit(struct rgb_v2_scanout *scanout, uint8_t index)
+int rgb_scanout_submit(struct rgb_scanout *scanout, uint8_t index)
 {
     k_spinlock_key_t key;
     int result = 0;
 
-    if ((NULL == scanout) || (RGB_V2_FRAME_COUNT <= index)) {
+    if ((NULL == scanout) || (RGB_FRAME_COUNT <= index)) {
         return -EINVAL;
     }
 
@@ -765,9 +763,9 @@ int rgb_v2_scanout_submit(struct rgb_v2_scanout *scanout, uint8_t index)
      */
     key = k_spin_lock(&scanout->state_lock);
     if ((index != scanout->frames.drawing_index) ||
-        (RGB_V2_FRAME_DRAWING != scanout->frames.state[index])) {
+        (RGB_FRAME_DRAWING != scanout->frames.state[index])) {
         result = -EPERM;
-    } else if (RGB_V2_FRAME_NO_PENDING != scanout->frames.pending_index) {
+    } else if (RGB_FRAME_NO_PENDING != scanout->frames.pending_index) {
         result = -EBUSY;
     }
 
@@ -776,19 +774,19 @@ int rgb_v2_scanout_submit(struct rgb_v2_scanout *scanout, uint8_t index)
         return result;
     }
 
-    result = sys_cache_data_flush_range(scanout->frame_psram[index], RGB_V2_FB_BYTES);
+    result = sys_cache_data_flush_range(scanout->frame_psram[index], RGB_FB_BYTES);
     if (0 != result) {
         return result; /* Ownership remains DRAWING; caller may retry/cancel. */
     }
 
     key = k_spin_lock(&scanout->state_lock);
-    result = rgb_v2_frames_submit(&scanout->frames, index);
+    result = rgb_frames_submit(&scanout->frames, index);
     if (0 == result) {
         if (false == scanout->write_is_partial) {
             /* Direct framebuffer submissions invalidate the whole frame. */
-            rgb_v2_dirty_record_full(&scanout->dirty);
+            rgb_dirty_record_full(&scanout->dirty);
         }
-        (void)rgb_v2_dirty_publish(&scanout->dirty, index);
+        (void)rgb_dirty_publish(&scanout->dirty, index);
         scanout->write_is_partial = false;
     }
 
@@ -796,14 +794,14 @@ int rgb_v2_scanout_submit(struct rgb_v2_scanout *scanout, uint8_t index)
     return result;
 }
 
-int rgb_v2_scanout_write(struct rgb_v2_scanout *scanout, enum rgb_v2_rotation rotation,
-                         uint16_t x, uint16_t y,
-                         const struct display_buffer_descriptor *desc, const void *buf)
+int rgb_scanout_write(struct rgb_scanout *scanout, enum rgb_rotation rotation,
+                      uint16_t x, uint16_t y,
+                      const struct display_buffer_descriptor *desc, const void *buf)
 {
     const uint8_t *source = buf;
     const size_t pixel_bytes = sizeof(uint16_t);
-    struct rgb_v2_rect logical = {0};
-    struct rgb_v2_rect physical = {0};
+    struct rgb_rect logical = {0};
+    struct rgb_rect physical = {0};
     size_t stride = 0U;
     size_t row_bytes = 0U;
     size_t minimum_size = 0U;
@@ -825,7 +823,7 @@ int rgb_v2_scanout_write(struct rgb_v2_scanout *scanout, enum rgb_v2_rotation ro
     logical.width = desc->width;
     logical.height = desc->height;
 
-    result = rgb_v2_rotation_rect(RGB_V2_WIDTH, RGB_V2_HEIGHT, rotation, &logical, &physical);
+    result = rgb_rotation_rect(RGB_WIDTH, RGB_HEIGHT, rotation, &logical, &physical);
     if (0 != result) {
         return result;
     }
@@ -837,13 +835,13 @@ int rgb_v2_scanout_write(struct rgb_v2_scanout *scanout, enum rgb_v2_rotation ro
         return -EINVAL;
     }
 
-    result = k_mutex_lock(&scanout->write_mutex, K_MSEC(RGB_V2_WRITE_WAIT_MS));
+    result = k_mutex_lock(&scanout->write_mutex, K_MSEC(RGB_WRITE_WAIT_MS));
     if (0 != result) {
         return result;
     }
 
     if (false == scanout->write_open) {
-        result = rgb_v2_scanout_begin_partial(scanout);
+        result = rgb_scanout_begin_partial(scanout);
         if (0 != result) {
             k_mutex_unlock(&scanout->write_mutex);
             return result;
@@ -851,34 +849,34 @@ int rgb_v2_scanout_write(struct rgb_v2_scanout *scanout, enum rgb_v2_rotation ro
     }
 
     pixels = scanout->frame_psram[scanout->write_index];
-    if (RGB_V2_ROTATION_0 == rotation) {
+    if (RGB_ROTATION_0 == rotation) {
         for (row = 0U; row < desc->height; ++row) {
-            destination_offset = ((size_t)y + row) * RGB_V2_WIDTH + x;
+            destination_offset = ((size_t)y + row) * RGB_WIDTH + x;
             memcpy(&pixels[destination_offset], source + ((size_t)row * stride), row_bytes);
         }
     } else {
         for (row = 0U; row < desc->height; ++row) {
             const uint16_t *src = (const uint16_t *)(const void *)(source + ((size_t)row * stride));
             for (col = 0U; col < desc->width; ++col) {
-                rgb_v2_rotation_point(RGB_V2_WIDTH, RGB_V2_HEIGHT, rotation,
-                                      (uint16_t)((uint32_t)x + col),
-                                      (uint16_t)((uint32_t)y + row),
-                                      &physical_x, &physical_y);
-                pixels[((size_t)physical_y * RGB_V2_WIDTH) + physical_x] = src[col];
+                rgb_rotation_point(RGB_WIDTH, RGB_HEIGHT, rotation,
+                                   (uint16_t)((uint32_t)x + col),
+                                   (uint16_t)((uint32_t)y + row),
+                                   &physical_x, &physical_y);
+                pixels[((size_t)physical_y * RGB_WIDTH) + physical_x] = src[col];
             }
         }
     }
     
-    result = rgb_v2_dirty_record(&scanout->dirty, physical.x, physical.y,
-                                 physical.width, physical.height);
+    result = rgb_dirty_record(&scanout->dirty, physical.x, physical.y,
+                              physical.width, physical.height);
     if ((0 == result) && (false == desc->frame_incomplete)) {
-        result = rgb_v2_scanout_wait_for_submit(scanout);
+        result = rgb_scanout_wait_for_submit(scanout);
         if (0 == result) {
             scanout->write_open = false;
         }
     }
     if (0 != result) {
-        (void)rgb_v2_scanout_cancel(scanout, scanout->write_index);
+        (void)rgb_scanout_cancel(scanout, scanout->write_index);
         scanout->write_open = false;
     }
     
@@ -886,7 +884,7 @@ int rgb_v2_scanout_write(struct rgb_v2_scanout *scanout, enum rgb_v2_rotation ro
     return result;
 }
 
-int rgb_v2_scanout_cancel(struct rgb_v2_scanout *scanout, uint8_t index)
+int rgb_scanout_cancel(struct rgb_scanout *scanout, uint8_t index)
 {
     k_spinlock_key_t key;
     int result = 0;
@@ -896,9 +894,9 @@ int rgb_v2_scanout_cancel(struct rgb_v2_scanout *scanout, uint8_t index)
     }
 
     key = k_spin_lock(&scanout->state_lock);
-    result = rgb_v2_frames_cancel(&scanout->frames, index);
+    result = rgb_frames_cancel(&scanout->frames, index);
     if (0 == result) {
-        rgb_v2_dirty_cancel(&scanout->dirty, index);
+        rgb_dirty_cancel(&scanout->dirty, index);
         scanout->write_is_partial = false;
     }
 

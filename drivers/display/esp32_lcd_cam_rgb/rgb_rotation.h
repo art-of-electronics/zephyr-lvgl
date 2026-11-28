@@ -1,5 +1,5 @@
-#ifndef RGB_V2_ROTATION_H
-#define RGB_V2_ROTATION_H
+#ifndef RGB_ROTATION_H
+#define RGB_ROTATION_H
 
 /*****************************************************************************
                                     INCLUDES
@@ -10,14 +10,14 @@
 /*****************************************************************************
                        PUBLIC DEFINES / MACROS / ENUMS
 *****************************************************************************/
-enum rgb_v2_rotation {
-    RGB_V2_ROTATION_0 = 0,
-    RGB_V2_ROTATION_90 = 1,
-    RGB_V2_ROTATION_180 = 2,
-    RGB_V2_ROTATION_270 = 3,
+enum rgb_rotation {
+    RGB_ROTATION_0 = 0,
+    RGB_ROTATION_90 = 1,
+    RGB_ROTATION_180 = 2,
+    RGB_ROTATION_270 = 3,
 };
 
-struct rgb_v2_rect {
+struct rgb_rect {
     uint16_t x;
     uint16_t y;
     uint16_t width;
@@ -36,9 +36,9 @@ struct rgb_v2_rect {
  * @param logical_width   Pointer receiving the logical display width.
  * @param logical_height  Pointer receiving the logical display height.
  */
-void rgb_v2_rotation_dimensions(uint16_t physical_width, uint16_t physical_height,
-                                enum rgb_v2_rotation rotation,
-                                uint16_t *logical_width, uint16_t *logical_height);
+void rgb_rotation_dimensions(uint16_t physical_width, uint16_t physical_height,
+                             enum rgb_rotation rotation,
+                             uint16_t *logical_width, uint16_t *logical_height);
 
 /**
  * @brief Transform a rectangle from logical to physical display coordinates.
@@ -49,9 +49,9 @@ void rgb_v2_rotation_dimensions(uint16_t physical_width, uint16_t physical_heigh
  * @param physical        Pointer receiving the transformed rectangle.
  * @return 0 on success, or a negative errno value on failure.
  */
-int rgb_v2_rotation_rect(uint16_t physical_width, uint16_t physical_height,
-                         enum rgb_v2_rotation rotation, const struct rgb_v2_rect *logical,
-                         struct rgb_v2_rect *physical);
+int rgb_rotation_rect(uint16_t physical_width, uint16_t physical_height,
+                      enum rgb_rotation rotation, const struct rgb_rect *logical,
+                      struct rgb_rect *physical);
 
 /**
  * @brief Transform a point from logical to physical display coordinates.
@@ -63,8 +63,8 @@ int rgb_v2_rotation_rect(uint16_t physical_width, uint16_t physical_height,
  * @param physical_x      Pointer receiving the physical horizontal coordinate.
  * @param physical_y      Pointer receiving the physical vertical coordinate.
  */
-void rgb_v2_rotation_point(uint16_t physical_width, uint16_t physical_height,
-                           enum rgb_v2_rotation rotation, uint16_t logical_x,
-                           uint16_t logical_y, uint16_t *physical_x, uint16_t *physical_y);
+void rgb_rotation_point(uint16_t physical_width, uint16_t physical_height,
+                        enum rgb_rotation rotation, uint16_t logical_x,
+                        uint16_t logical_y, uint16_t *physical_x, uint16_t *physical_y);
 
-#endif // RGB_V2_ROTATION_H
+#endif // RGB_ROTATION_H

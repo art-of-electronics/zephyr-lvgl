@@ -1,29 +1,29 @@
-#ifndef RGB_V2_DIRTY_H
-#define RGB_V2_DIRTY_H
+#ifndef RGB_DIRTY_H
+#define RGB_DIRTY_H
 
 /*****************************************************************************
                                     INCLUDES
 *****************************************************************************/
 #include <stdint.h>
 
-#include "rgb_v2_frame_manager.h"
+#include "rgb_frame_manager.h"
 
 
 /*****************************************************************************
                        PUBLIC DEFINES / MACROS / ENUMS
 *****************************************************************************/
-#define RGB_V2_DIRTY_TILE_WIDTH    (32U)
-#define RGB_V2_DIRTY_TILE_HEIGHT   (16U)
-#define RGB_V2_DIRTY_MAX_TILES     (1024U)
-#define RGB_V2_DIRTY_MASK_BYTES    (RGB_V2_DIRTY_MAX_TILES / 8U)
+#define RGB_DIRTY_TILE_WIDTH    (32U)
+#define RGB_DIRTY_TILE_HEIGHT   (16U)
+#define RGB_DIRTY_MAX_TILES     (1024U)
+#define RGB_DIRTY_MASK_BYTES    (RGB_DIRTY_MAX_TILES / 8U)
 
-struct rgb_v2_dirty_tracker {
+struct rgb_dirty_tracker {
     uint16_t width;
     uint16_t height;
     uint16_t tile_columns;
     uint16_t tile_rows;
-    uint8_t stale[RGB_V2_FRAME_COUNT][RGB_V2_DIRTY_MASK_BYTES];
-    uint8_t changed[RGB_V2_DIRTY_MASK_BYTES];
+    uint8_t stale[RGB_FRAME_COUNT][RGB_DIRTY_MASK_BYTES];
+    uint8_t changed[RGB_DIRTY_MASK_BYTES];
 };
 
 
@@ -40,8 +40,8 @@ struct rgb_v2_dirty_tracker {
  * @note Framebuffer 0 is initially considered complete, while the remaining
  *       framebuffers require synchronization.
  */
-int rgb_v2_dirty_init(struct rgb_v2_dirty_tracker *tracker,
-                      uint16_t width, uint16_t height);
+int rgb_dirty_init(struct rgb_dirty_tracker *tracker,
+                   uint16_t width, uint16_t height);
 
 /**
  * @brief Synchronize obsolete tiles in the destination framebuffer.
@@ -54,8 +54,8 @@ int rgb_v2_dirty_init(struct rgb_v2_dirty_tracker *tracker,
  * @note Only obsolete tiles are copied. The source framebuffer must remain
  *       complete and unchanged throughout the synchronization.
  */
-int rgb_v2_dirty_sync(struct rgb_v2_dirty_tracker *tracker, uint8_t destination,
-                      const uint16_t *source_pixels, uint16_t *destination_pixels);
+int rgb_dirty_sync(struct rgb_dirty_tracker *tracker, uint8_t destination,
+                   const uint16_t *source_pixels, uint16_t *destination_pixels);
 
 /**
  * @brief Record a modified rectangle in the drawing framebuffer.
@@ -67,8 +67,8 @@ int rgb_v2_dirty_sync(struct rgb_v2_dirty_tracker *tracker, uint8_t destination,
  *
  * @return 0 on success, or a negative errno value on failure.
  */
-int rgb_v2_dirty_record(struct rgb_v2_dirty_tracker *tracker, uint16_t x, uint16_t y,
-                        uint16_t width, uint16_t height);
+int rgb_dirty_record(struct rgb_dirty_tracker *tracker, uint16_t x, uint16_t y,
+                     uint16_t width, uint16_t height);
 
 /**
  * @brief Mark all tiles as modified.
@@ -76,7 +76,7 @@ int rgb_v2_dirty_record(struct rgb_v2_dirty_tracker *tracker, uint16_t x, uint16
  *
  * @note Intended for direct full-frame submissions.
  */
-void rgb_v2_dirty_record_full(struct rgb_v2_dirty_tracker *tracker);
+void rgb_dirty_record_full(struct rgb_dirty_tracker *tracker);
 
 /**
  * @brief Publish modified tiles after a successful framebuffer submission.
@@ -87,7 +87,7 @@ void rgb_v2_dirty_record_full(struct rgb_v2_dirty_tracker *tracker);
  * @note Updates the tile generations of the remaining framebuffers
  *       to track which regions require synchronization.
  */
-int rgb_v2_dirty_publish(struct rgb_v2_dirty_tracker *tracker, uint8_t submitted);
+int rgb_dirty_publish(struct rgb_dirty_tracker *tracker, uint8_t submitted);
 
 /**
  * @brief Cancel an incomplete framebuffer update.
@@ -97,6 +97,6 @@ int rgb_v2_dirty_publish(struct rgb_v2_dirty_tracker *tracker, uint8_t submitted
  * @note The cancelled framebuffer requires full synchronization before
  *       it can be reused for drawing.
  */
-void rgb_v2_dirty_cancel(struct rgb_v2_dirty_tracker *tracker, uint8_t destination);
+void rgb_dirty_cancel(struct rgb_dirty_tracker *tracker, uint8_t destination);
 
-#endif // RGB_V2_DIRTY_H
+#endif // RGB_DIRTY_H

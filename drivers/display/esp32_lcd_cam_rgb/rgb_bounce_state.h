@@ -1,5 +1,5 @@
-#ifndef RGB_V2_BOUNCE_STATE_H
-#define RGB_V2_BOUNCE_STATE_H
+#ifndef RGB_BOUNCE_STATE_H
+#define RGB_BOUNCE_STATE_H
 
 /*****************************************************************************
                                     INCLUDES
@@ -11,27 +11,27 @@
 /*****************************************************************************
                        PUBLIC DEFINES / MACROS / ENUMS
 *****************************************************************************/
-#define RGB_V2_BOUNCE_COUNT       (2U)
-#define RGB_V2_NO_ACTIVE_BOUNCE  (UINT8_MAX)
+#define RGB_BOUNCE_COUNT       (2U)
+#define RGB_NO_ACTIVE_BOUNCE  (UINT8_MAX)
 
-enum rgb_v2_bounce_state {
-    RGB_V2_BOUNCE_EMPTY = 0,
-    RGB_V2_BOUNCE_READY,
-    RGB_V2_BOUNCE_SCANNING,
-    RGB_V2_BOUNCE_REFILLING,
+enum rgb_bounce_state {
+    RGB_BOUNCE_EMPTY = 0,
+    RGB_BOUNCE_READY,
+    RGB_BOUNCE_SCANNING,
+    RGB_BOUNCE_REFILLING,
 };
 
-struct rgb_v2_refill_token {
+struct rgb_refill_token {
     uint32_t epoch;
     uint64_t operation;
     uint8_t index;
 };
 
-struct rgb_v2_bounce_engine {
-    enum rgb_v2_bounce_state state[RGB_V2_BOUNCE_COUNT];
+struct rgb_bounce_engine {
+    enum rgb_bounce_state state[RGB_BOUNCE_COUNT];
     uint32_t epoch;
     uint64_t next_operation;
-    uint64_t active_operation[RGB_V2_BOUNCE_COUNT];
+    uint64_t active_operation[RGB_BOUNCE_COUNT];
     uint32_t deadline_misses;
     uint8_t scanning_index;
     bool fault;
@@ -48,7 +48,7 @@ struct rgb_v2_bounce_engine {
  * @note The caller must ensure that LCD scanout is stopped before resetting
  *       the engine. This function does not stop hardware operations.
  */
-void rgb_v2_bounce_reset(struct rgb_v2_bounce_engine *engine);
+void rgb_bounce_reset(struct rgb_bounce_engine *engine);
 
 /**
  * @brief Mark a bounce buffer as ready for scanout.
@@ -59,7 +59,7 @@ void rgb_v2_bounce_reset(struct rgb_v2_bounce_engine *engine);
  * @note The caller must complete the CPU copy and any required cache
  *       operations before marking the buffer as ready.
  */
-int rgb_v2_bounce_mark_ready(struct rgb_v2_bounce_engine *engine, uint8_t index);
+int rgb_bounce_mark_ready(struct rgb_bounce_engine *engine, uint8_t index);
 
 /**
  * @brief Start scanout using two prefilled bounce buffers.
@@ -67,7 +67,7 @@ int rgb_v2_bounce_mark_ready(struct rgb_v2_bounce_engine *engine, uint8_t index)
  * @param first_index Index of the first buffer to be scanned.
  * @return 0 on success, or a negative errno value on failure.
  */
-int rgb_v2_bounce_start(struct rgb_v2_bounce_engine *engine, uint8_t first_index);
+int rgb_bounce_start(struct rgb_bounce_engine *engine, uint8_t first_index);
 
 /**
  * @brief Complete a bounce buffer transfer and advance the scanout state.
@@ -78,7 +78,7 @@ int rgb_v2_bounce_start(struct rgb_v2_bounce_engine *engine, uint8_t first_index
  * @note Call only after LCD GDMA TX has finished consuming the buffer.
  *       A late refill raises a persistent fault requiring recovery.
  */
-int rgb_v2_bounce_eof(struct rgb_v2_bounce_engine *engine, uint8_t completed_index);
+int rgb_bounce_eof(struct rgb_bounce_engine *engine, uint8_t completed_index);
 
 /**
  * @brief Reserve a bounce buffer for CPU refill.
@@ -90,8 +90,8 @@ int rgb_v2_bounce_eof(struct rgb_v2_bounce_engine *engine, uint8_t completed_ind
  * @note The caller must serialize access between ISR and thread contexts.
  *       The returned token must remain unchanged until refill completion.
  */
-int rgb_v2_bounce_refill_begin(struct rgb_v2_bounce_engine *engine, uint8_t index,
-                               struct rgb_v2_refill_token *token);
+int rgb_bounce_refill_begin(struct rgb_bounce_engine *engine, uint8_t index,
+                            struct rgb_refill_token *token);
 
 /**
  * @brief Complete a bounce buffer refill operation.
@@ -103,8 +103,8 @@ int rgb_v2_bounce_refill_begin(struct rgb_v2_bounce_engine *engine, uint8_t inde
  * @note A failed refill raises a persistent fault and prevents the buffer
  *       from transitioning to the ready state.
  */
-int rgb_v2_bounce_refill_finish(struct rgb_v2_bounce_engine *engine,
-                                const struct rgb_v2_refill_token *token, bool success);
+int rgb_bounce_refill_finish(struct rgb_bounce_engine *engine,
+                             const struct rgb_refill_token *token, bool success);
 
 /**
  * @brief Cancel a reserved bounce buffer refill operation.
@@ -115,7 +115,7 @@ int rgb_v2_bounce_refill_finish(struct rgb_v2_bounce_engine *engine,
  * @note This function only updates the logical buffer state and does not
  *       stop LCD GDMA TX or any other hardware operation.
  */
-int rgb_v2_bounce_refill_cancel(struct rgb_v2_bounce_engine *engine,
-                                const struct rgb_v2_refill_token *token);
+int rgb_bounce_refill_cancel(struct rgb_bounce_engine *engine,
+                             const struct rgb_refill_token *token);
 
-#endif // RGB_V2_BOUNCE_STATE_H
+#endif // RGB_BOUNCE_STATE_H

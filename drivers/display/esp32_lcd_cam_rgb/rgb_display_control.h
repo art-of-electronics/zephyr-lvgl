@@ -1,5 +1,5 @@
-#ifndef RGB_V2_DISPLAY_CONTROL_H
-#define RGB_V2_DISPLAY_CONTROL_H
+#ifndef RGB_DISPLAY_CONTROL_H
+#define RGB_DISPLAY_CONTROL_H
 
 
 /*****************************************************************************
@@ -28,7 +28,7 @@
  *       the framebuffer is submitted or cancelled.
  *       LCD scanout never reads from a framebuffer being drawn.
  */
-int rgb_v2_display_acquire(const struct device *dev, uint8_t *index, uint16_t **pixels);
+int rgb_display_acquire(const struct device *dev, uint8_t *index, uint16_t **pixels);
 
 /**
  * @brief Submit a completed framebuffer for display.
@@ -41,7 +41,7 @@ int rgb_v2_display_acquire(const struct device *dev, uint8_t *index, uint16_t **
  *       After successful submission, the framebuffer must not be
  *       accessed until it is acquired again.
  */
-int rgb_v2_display_submit(const struct device *dev, uint8_t index);
+int rgb_display_submit(const struct device *dev, uint8_t index);
 
 /**
  * @brief Cancel an unfinished framebuffer without displaying it.
@@ -52,6 +52,6 @@ int rgb_v2_display_submit(const struct device *dev, uint8_t index);
  * @note Cancelling releases the caller's exclusive ownership
  *       without submitting the framebuffer for scanout.
  */
-int rgb_v2_display_cancel(const struct device *dev, uint8_t index);
+int rgb_display_cancel(const struct device *dev, uint8_t index);
 
-#endif // RGB_V2_DISPLAY_CONTROL_H
+#endif // RGB_DISPLAY_CONTROL_H

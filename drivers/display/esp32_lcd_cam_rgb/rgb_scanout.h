@@ -1,5 +1,5 @@
-#ifndef RGB_V2_SCANOUT_H_
-#define RGB_V2_SCANOUT_H_
+#ifndef RGB_SCANOUT_H_
+#define RGB_SCANOUT_H_
 
 /*****************************************************************************
                                     INCLUDES
@@ -14,31 +14,31 @@
 #include <hal/dma_types.h>
 #include <hal/lcd_hal.h>
 
-#include "rgb_v2_bounce_state.h"
-#include "rgb_v2_frame_manager.h"
-#include "rgb_v2_dirty.h"
-#include "rgb_v2_rotation.h"
+#include "rgb_bounce_state.h"
+#include "rgb_frame_manager.h"
+#include "rgb_dirty.h"
+#include "rgb_rotation.h"
 
 
 /*****************************************************************************
                        PUBLIC DEFINES / MACROS / ENUMS
 *****************************************************************************/
-#define RGB_V2_DT_DISPLAY   DT_INST(0, espressif_esp32_lcd_cam_rgb)
-#define RGB_V2_DT_TIMINGS   DT_CHILD(RGB_V2_DT_DISPLAY, display_timings)
-#define RGB_V2_WIDTH        DT_PROP(RGB_V2_DT_DISPLAY, width)
-#define RGB_V2_HEIGHT       DT_PROP(RGB_V2_DT_DISPLAY, height)
-#define RGB_V2_PCLK         DT_PROP(RGB_V2_DT_TIMINGS, clock_frequency)
+#define RGB_DT_DISPLAY  DT_INST(0, espressif_esp32_lcd_cam_rgb)
+#define RGB_DT_TIMINGS  DT_CHILD(RGB_DT_DISPLAY, display_timings)
+#define RGB_WIDTH       DT_PROP(RGB_DT_DISPLAY, width)
+#define RGB_HEIGHT      DT_PROP(RGB_DT_DISPLAY, height)
+#define RGB_PCLK        DT_PROP(RGB_DT_TIMINGS, clock_frequency)
 
-#define RGB_V2_BOUNCE_LINES     ((0U == (RGB_V2_HEIGHT % 20U)) ? (10U) : (8U))
-#define RGB_V2_PIXEL_BYTES      (sizeof(uint16_t))
-#define RGB_V2_FB_BYTES         (RGB_V2_WIDTH * RGB_V2_HEIGHT * RGB_V2_PIXEL_BYTES)
-#define RGB_V2_BOUNCE_BYTES     (RGB_V2_WIDTH * RGB_V2_BOUNCE_LINES * RGB_V2_PIXEL_BYTES)
-#define RGB_V2_DESC_BYTES       (RGB_V2_WIDTH * 2U * RGB_V2_PIXEL_BYTES)
-#define RGB_V2_DESCS_PER_BOUNCE (RGB_V2_BOUNCE_BYTES / RGB_V2_DESC_BYTES)
-#define RGB_V2_DESC_COUNT       (RGB_V2_DESCS_PER_BOUNCE * RGB_V2_BOUNCE_COUNT)
-#define RGB_V2_EOF_PER_FRAME    (RGB_V2_HEIGHT / RGB_V2_BOUNCE_LINES)
+#define RGB_BOUNCE_LINES        ((0U == (RGB_HEIGHT % 20U)) ? (10U) : (8U))
+#define RGB_PIXEL_BYTES         (sizeof(uint16_t))
+#define RGB_FB_BYTES            (RGB_WIDTH * RGB_HEIGHT * RGB_PIXEL_BYTES)
+#define RGB_BOUNCE_BYTES        (RGB_WIDTH * RGB_BOUNCE_LINES * RGB_PIXEL_BYTES)
+#define RGB_DESC_BYTES          (RGB_WIDTH * 2U * RGB_PIXEL_BYTES)
+#define RGB_DESCS_PER_BOUNCE    (RGB_BOUNCE_BYTES / RGB_DESC_BYTES)
+#define RGB_DESC_COUNT          (RGB_DESCS_PER_BOUNCE * RGB_BOUNCE_COUNT)
+#define RGB_EOF_PER_FRAME       (RGB_HEIGHT / RGB_BOUNCE_LINES)
 
-struct rgb_v2_scanout {
+struct rgb_scanout {
     lcd_hal_context_t hal;
     intr_handle_t vsync_irq;
     const struct device *dma_dev;
@@ -46,12 +46,12 @@ struct rgb_v2_scanout {
     struct dma_block_config setup_block;
     struct dma_config dma_cfg;
 
-    dma_descriptor_t descriptors[RGB_V2_DESC_COUNT] __aligned(16);
+    dma_descriptor_t descriptors[RGB_DESC_COUNT] __aligned(16);
     dma_descriptor_t restart_descriptor __aligned(16);
-    uint8_t bounce[RGB_V2_BOUNCE_COUNT][RGB_V2_BOUNCE_BYTES] __aligned(64);
-    uint16_t *frame_psram[RGB_V2_FRAME_COUNT];
-    struct rgb_v2_frame_manager frames;
-    struct rgb_v2_dirty_tracker dirty;
+    uint8_t bounce[RGB_BOUNCE_COUNT][RGB_BOUNCE_BYTES] __aligned(64);
+    uint16_t *frame_psram[RGB_FRAME_COUNT];
+    struct rgb_frame_manager frames;
+    struct rgb_dirty_tracker dirty;
 
     /* Only thread-context display_write() uses this mutex, never the LCD ISR. */
     struct k_mutex write_mutex;
@@ -59,7 +59,7 @@ struct rgb_v2_scanout {
     bool write_open;
     bool write_is_partial;
 
-    struct rgb_v2_bounce_engine ownership;
+    struct rgb_bounce_engine ownership;
     struct k_spinlock state_lock;
     uint32_t next_line;
     uint32_t eof_in_frame;
@@ -68,13 +68,13 @@ struct rgb_v2_scanout {
     uint32_t dma_errors;
     uint32_t recoveries;
     uint32_t refill_max_cycles;
-#if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
+#if defined(CONFIG_ESP32_LCD_RGB_STATS)
     uint32_t refill_min_cycles;
     uint64_t refill_sum_cycles;
     uint32_t refill_samples;
 #endif
     bool recovery_needed;
-#if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
+#if defined(CONFIG_ESP32_LCD_RGB_STATS)
     /* Diagnostic-only counters; updated in ISR, sampled by stats_work. */
     uint32_t short_vsync_recoveries;
     uint32_t pending_fault_recoveries;
@@ -101,7 +101,7 @@ struct rgb_v2_scanout {
  * @note Uses three RGB565 framebuffers in PSRAM.
  *       The initial display orientation is selected via Kconfig.
  */
-int rgb_v2_scanout_init(struct rgb_v2_scanout *scanout);
+int rgb_scanout_init(struct rgb_scanout *scanout);
 
 /**
  * @brief Acquire an exclusively writable framebuffer.
@@ -113,8 +113,8 @@ int rgb_v2_scanout_init(struct rgb_v2_scanout *scanout);
  * @note Thread context only. The caller retains exclusive ownership
  *       until the framebuffer is submitted or cancelled.
  */
-int rgb_v2_scanout_acquire(struct rgb_v2_scanout *scanout, uint8_t *index,
-                           uint16_t **pixels);
+int rgb_scanout_acquire(struct rgb_scanout *scanout, uint8_t *index,
+                        uint16_t **pixels);
 
 /**
  * @brief Submit a completed framebuffer for display.
@@ -127,7 +127,7 @@ int rgb_v2_scanout_acquire(struct rgb_v2_scanout *scanout, uint8_t *index,
  *       After successful submission, the framebuffer must not be
  *       accessed until it is acquired again.
  */
-int rgb_v2_scanout_submit(struct rgb_v2_scanout *scanout, uint8_t index);
+int rgb_scanout_submit(struct rgb_scanout *scanout, uint8_t index);
 
 /**
  * @brief Write an RGB565 rectangle to the display framebuffer.
@@ -142,9 +142,9 @@ int rgb_v2_scanout_submit(struct rgb_v2_scanout *scanout, uint8_t index);
  * @note Supports partial framebuffer updates. The final flush
  *       publishes the completed frame for scanout.
  */
-int rgb_v2_scanout_write(struct rgb_v2_scanout *scanout, enum rgb_v2_rotation rotation,
-                         uint16_t x, uint16_t y,
-                         const struct display_buffer_descriptor *desc, const void *buf);
+int rgb_scanout_write(struct rgb_scanout *scanout, enum rgb_rotation rotation,
+                      uint16_t x, uint16_t y,
+                      const struct display_buffer_descriptor *desc, const void *buf);
 
 /**
  * @brief Cancel an incomplete framebuffer without displaying it.
@@ -155,6 +155,6 @@ int rgb_v2_scanout_write(struct rgb_v2_scanout *scanout, enum rgb_v2_rotation ro
  * @note Cancelling releases the framebuffer without queuing it
  *       for scanout.
  */
-int rgb_v2_scanout_cancel(struct rgb_v2_scanout *scanout, uint8_t index);
+int rgb_scanout_cancel(struct rgb_scanout *scanout, uint8_t index);
 
-#endif // RGB_V2_SCANOUT_H
+#endif // RGB_SCANOUT_H

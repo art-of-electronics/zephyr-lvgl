@@ -1,6 +1,6 @@
 
-#ifndef RGB_V2_FRAME_MANAGER_H
-#define RGB_V2_FRAME_MANAGER_H
+#ifndef RGB_FRAME_MANAGER_H
+#define RGB_FRAME_MANAGER_H
 
 /*****************************************************************************
                                     INCLUDES
@@ -11,22 +11,22 @@
 /*****************************************************************************
                        PUBLIC DEFINES / MACROS / ENUMS
 *****************************************************************************/
-#define RGB_V2_FRAME_COUNT      (3U)
-#define RGB_V2_FRAME_NO_PENDING (UINT8_MAX)
+#define RGB_FRAME_COUNT      (3U)
+#define RGB_FRAME_NO_PENDING (UINT8_MAX)
 
 /** @brief Exclusive ownership of an RGB565 PSRAM framebuffer. */
-enum rgb_v2_frame_state {
-    RGB_V2_FRAME_FREE = 0,
-    RGB_V2_FRAME_DRAWING,
-    RGB_V2_FRAME_QUEUED,
-    RGB_V2_FRAME_SCANNING,
+enum rgb_frame_state {
+    RGB_FRAME_FREE = 0,
+    RGB_FRAME_DRAWING,
+    RGB_FRAME_QUEUED,
+    RGB_FRAME_SCANNING,
 };
 
 /**
  * @brief Writer-safe triple framebuffer manager, independent of hardware.
  */
-struct rgb_v2_frame_manager {
-    enum rgb_v2_frame_state state[RGB_V2_FRAME_COUNT];
+struct rgb_frame_manager {
+    enum rgb_frame_state state[RGB_FRAME_COUNT];
     uint8_t active_index;
     uint8_t pending_index;
     uint8_t drawing_index;
@@ -48,7 +48,7 @@ struct rgb_v2_frame_manager {
  * @note Framebuffer 0 starts in the SCANNING state, while the remaining
  *       two framebuffers are available for drawing.
  */
-void rgb_v2_frames_init(struct rgb_v2_frame_manager *manager);
+void rgb_frames_init(struct rgb_frame_manager *manager);
 
 /**
  * @brief Acquire an exclusively writable framebuffer.
@@ -60,7 +60,7 @@ void rgb_v2_frames_init(struct rgb_v2_frame_manager *manager);
  *       The acquired framebuffer remains exclusively owned until
  *       it is submitted or cancelled.
  */
-int rgb_v2_frames_acquire(struct rgb_v2_frame_manager *manager, uint8_t *index_out);
+int rgb_frames_acquire(struct rgb_frame_manager *manager, uint8_t *index_out);
 
 /**
  * @brief Submit a completed framebuffer for display.
@@ -72,7 +72,7 @@ int rgb_v2_frames_acquire(struct rgb_v2_frame_manager *manager, uint8_t *index_o
  *       submission. On success, it transitions from DRAWING to QUEUED.
  *       If -EBUSY is returned, the caller retains ownership.
  */
-int rgb_v2_frames_submit(struct rgb_v2_frame_manager *manager, uint8_t index);
+int rgb_frames_submit(struct rgb_frame_manager *manager, uint8_t index);
 
 /**
  * @brief Cancel an unfinished framebuffer without displaying it.
@@ -83,7 +83,7 @@ int rgb_v2_frames_submit(struct rgb_v2_frame_manager *manager, uint8_t index);
  * @note Cancelling releases the DRAWING framebuffer without queuing
  *       it for scanout.
  */
-int rgb_v2_frames_cancel(struct rgb_v2_frame_manager *manager, uint8_t index);
+int rgb_frames_cancel(struct rgb_frame_manager *manager, uint8_t index);
 
 /**
  * @brief Activate a queued framebuffer at the scanout frame boundary.
@@ -96,13 +96,13 @@ int rgb_v2_frames_cancel(struct rgb_v2_frame_manager *manager, uint8_t index);
  *       On success, the queued framebuffer becomes SCANNING and the
  *       previously active framebuffer is released.
  */
-int rgb_v2_frames_latch_at_wrap(struct rgb_v2_frame_manager *manager);
+int rgb_frames_latch_at_wrap(struct rgb_frame_manager *manager);
 
 /**
  * @brief Get the framebuffer currently selected for scanout.
  * @param manager Pointer to the framebuffer manager.
  * @return Index of the active framebuffer.
  */
-uint8_t rgb_v2_frames_active(const struct rgb_v2_frame_manager *manager);
+uint8_t rgb_frames_active(const struct rgb_frame_manager *manager);
 
-#endif // RGB_V2_FRAME_MANAGER_H
+#endif // RGB_FRAME_MANAGER_H

@@ -1,7 +1,7 @@
 /*
  * ESP32-S3 PIE copy, Xtensa windowed ABI.
  *
- * void rgb_v2_pie_copy_aligned16(void *destination, const void *source, size_t size)
+ * void rgb_pie_copy_aligned16(void *destination, const void *source, size_t size)
  * a2=destination, a3=source, a4=size; all aligned to 16 bytes.
  *
  * The C wrapper temporarily enables CPENABLE[3]. Preserve QR registers q0
@@ -10,9 +10,9 @@
  */
     .text
     .balign 4
-    .global rgb_v2_pie_copy_aligned16
-    .type rgb_v2_pie_copy_aligned16, @function
-rgb_v2_pie_copy_aligned16:
+    .global rgb_pie_copy_aligned16
+    .type rgb_pie_copy_aligned16, @function
+rgb_pie_copy_aligned16:
     entry a1, 64
 
     /* 32 bytes of 16-byte aligned QR save space at [sp+16, sp+48). */
@@ -44,4 +44,4 @@ rgb_v2_pie_copy_aligned16:
     /* Make vector stores visible before GDMA reads the bounce buffer. */
     memw
     retw.n
-    .size rgb_v2_pie_copy_aligned16, .-rgb_v2_pie_copy_aligned16
+    .size rgb_pie_copy_aligned16, .-rgb_pie_copy_aligned16
