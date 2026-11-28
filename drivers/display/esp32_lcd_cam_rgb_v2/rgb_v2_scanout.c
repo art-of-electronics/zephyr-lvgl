@@ -25,7 +25,7 @@
 #include <hal/lcd_ll.h>
 
 #include "rgb_v2_scanout.h"
-
+#include "rgb_v2_copy.h"
 
 /*****************************************************************************
                           PRIVATE DEFINES / MACROS
@@ -202,13 +202,21 @@ static void rgb_v2_copy_lines(struct rgb_v2_scanout *scanout, uint8_t index)
     const uint32_t start_cycles = k_cycle_get_32();
     uint32_t cycles = 0U;
 
-    memcpy(scanout->bounce[index], &scanout->frame_psram[active][offset], RGB_V2_BOUNCE_BYTES);
+    rgb_v2_copy_bounce(scanout->bounce[index], &scanout->frame_psram[active][offset],
+                       RGB_V2_BOUNCE_BYTES);
     scanout->next_line = (scanout->next_line + RGB_V2_BOUNCE_LINES) % RGB_V2_HEIGHT;
     
     cycles = k_cycle_get_32() - start_cycles;
     if (cycles > scanout->refill_max_cycles) {
         scanout->refill_max_cycles = cycles;
     }
+#if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
+    if ((0U == scanout->refill_samples) || (cycles < scanout->refill_min_cycles)) {
+        scanout->refill_min_cycles = cycles;
+    }
+    scanout->refill_sum_cycles += cycles;
+    scanout->refill_samples++;
+#endif
 }
 
 static int rgb_v2_prime_locked(struct rgb_v2_scanout *scanout)
@@ -346,7 +354,7 @@ static int rgb_v2_init_gdma(struct rgb_v2_scanout *scanout)
     scanout->setup_block.source_address = (uintptr_t)&scanout->bounce[0][0];
     scanout->setup_block.block_size = sizeof(uint32_t);
     scanout->dma_cfg.channel_direction = MEMORY_TO_PERIPHERAL;
-    scanout->dma_cfg.channel_priority = GDMA_LL_CHANNEL_MAX_PRIORITY;
+    scanout->dma_cfg.channel_priority = CONFIG_ESP32_LCD_RGB_V2_LCD_TX_PRIORITY;
     scanout->dma_cfg.dma_slot = RGB_V2_DMA_SLOT;
     scanout->dma_cfg.block_count = 1U;
     scanout->dma_cfg.head_block = &scanout->setup_block;
@@ -358,9 +366,10 @@ static int rgb_v2_init_gdma(struct rgb_v2_scanout *scanout)
         return result;
     }
 
-    LOG_INF("GDMA TX Zephyr channel=%u / HW=%u; %u descriptors; %u-byte bounce",
+    LOG_INF("GDMA TX Zephyr channel=%u / HW=%u, priority=%u; %u descriptors; %u-byte bounce",
             (unsigned int)scanout->dma_channel,
             (unsigned int)(scanout->dma_channel / 2U),
+            (unsigned int)scanout->dma_cfg.channel_priority,
             (unsigned int)RGB_V2_DESC_COUNT, (unsigned int)RGB_V2_BOUNCE_BYTES);
     return 0;
 }
@@ -485,6 +494,9 @@ static void rgb_v2_stats_work(struct k_work *work)
     uint32_t recoveries = 0U;
     uint32_t misses = 0U;
     uint32_t max_cycles = 0U;
+    uint32_t min_cycles = 0U;
+    uint32_t refill_samples = 0U;
+    uint64_t refill_sum_cycles = 0U;
     uint32_t requested = 0U;
     uint32_t latched = 0U;
     uint8_t active = 0U;
@@ -509,7 +521,13 @@ static void rgb_v2_stats_work(struct k_work *work)
     recoveries = scanout->recoveries;
     misses = scanout->ownership.deadline_misses;
     max_cycles = scanout->refill_max_cycles;
+    min_cycles = scanout->refill_min_cycles;
+    refill_samples = scanout->refill_samples;
+    refill_sum_cycles = scanout->refill_sum_cycles;
     scanout->refill_max_cycles = 0U;
+    scanout->refill_min_cycles = 0U;
+    scanout->refill_sum_cycles = 0U;
+    scanout->refill_samples = 0U;
     requested = scanout->frames.requests;
     latched = scanout->frames.latches;
     active = scanout->frames.active_index;
@@ -531,6 +549,17 @@ static void rgb_v2_stats_work(struct k_work *work)
     LOG_INF("v2: EOF=%u VSYNC=%u recoveries=%u dma_err=%u misses=%u refill_max=%u us",
             (unsigned int)eof, (unsigned int)vsync, (unsigned int)recoveries,
             (unsigned int)errors, (unsigned int)misses,
+            (unsigned int)k_cyc_to_us_floor32(max_cycles));
+    LOG_INF("v2 refill: backend=%s samples=%u min=%u avg=%u max=%u us",
+#if defined(CONFIG_ESP32_LCD_RGB_V2_COPY_PIE)
+            "PIE",
+#else
+            "memcpy",
+#endif
+            (unsigned int)refill_samples,
+            (unsigned int)k_cyc_to_us_floor32(min_cycles),
+            (unsigned int)((0U != refill_samples) ?
+                               (k_cyc_to_us_floor64(refill_sum_cycles / refill_samples)) : (0U)),
             (unsigned int)k_cyc_to_us_floor32(max_cycles));
     LOG_INF("v2 FB: scan=%u queued=%d drawing=%d acquired=%u submitted=%u "
             "latched=%u released=%u",
@@ -634,6 +663,12 @@ int rgb_v2_scanout_init(struct rgb_v2_scanout *scanout)
             (unsigned int)RGB_V2_WIDTH, (unsigned int)RGB_V2_HEIGHT,
             (unsigned int)RGB_V2_PCLK, (unsigned int)RGB_V2_BOUNCE_LINES);
 
+    result = rgb_v2_copy_self_test();
+    if (0 != result) {
+        LOG_ERR("Bounce copy self-test failed (%d)", result);
+        return result;
+    }
+
     result = rgb_v2_init_pins();
     if (0 != result) {
         LOG_ERR("Failed to configure LCD pins (%d)", result);
@@ -683,6 +718,11 @@ int rgb_v2_scanout_init(struct rgb_v2_scanout *scanout)
     rgb_v2_start(scanout);
 #if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
     (void)k_work_reschedule(&scanout->stats_work, K_MSEC(RGB_V2_STATS_PERIOD_MS));
+#endif
+#if defined(CONFIG_ESP32_LCD_RGB_V2_COPY_PIE)
+    LOG_INF("v2 bounce refill: ESP32-S3 PIE 128-bit copy");
+#else
+    LOG_INF("v2 bounce refill: CPU memcpy");
 #endif
     LOG_INF("v2 triple-frame scanout started; partial display_write() enabled");
     return 0;

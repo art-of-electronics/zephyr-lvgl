@@ -1,15 +1,15 @@
-# ESP32-S3 LCD_CAM RGB display driver (Zephyr)
+# ESP32-S3 LCD_CAM RGB display driver — Driver v2 (Zephyr)
 
 Custom Zephyr display driver for the **ESP32-S3 LCD_CAM** peripheral in 16-bit parallel RGB mode. **Driver v2** uses continuous GDMA TX scanout, two internal-SRAM bounce buffers, **three RGB565 framebuffers in external PSRAM**, and tile-based partial-update synchronization.
 
 Unlike the legacy driver, v2 has **one framebuffer architecture: triple buffering**. It supports both normal Zephyr `display_write()` (including multi-part LVGL flushes) and an explicit framebuffer lease API for applications that render directly into PSRAM.
 
-> **Scope:** This document covers the v2 driver, not a particular board definition or the GT911 input driver. Other panels and memory configurations need target-specific validation. The source snapshot used for this README is the cleaned Chapter VIII version; some integration Kconfig options are defined outside this driver's local `Kconfig`.
+> **Scope:** This document covers the v2 driver, not a particular board definition or the GT911 input driver. Other panels and memory configurations need target-specific validation. This README describes the cleaned Driver v2 source. Rotation selection and board configuration are maintained by the surrounding project.
 
 ## 1. Tested hardware
 
 | Board | RGB panel | Requested PCLK | Bounce geometry | Status |
-| --- | --- | --- | --- | --- |
+| --- | ---: | ---: | --- | --- |
 | VIEWE UEDX80480050E-WB-A v1.2 | 800 × 480 | 20 MHz | 10 rows × 2 buffers | v2 scanout, LVGL, partial writes and rotations exercised |
 | VIEWE UEDX80480043E-WB-A v1.3 (480 × 272 variant) | 480 × 272 | 16 MHz | 8 rows × 2 buffers | v2 scanout and GUI operational; rerun complete regression after cleanup |
 
@@ -33,7 +33,7 @@ These pixel-clock values come from panel devicetree configuration. RGB porches, 
                                  |
                   selected SCANNING framebuffer
                                  |
-                     CPU memcpy() refill
+               CPU PIE / memcpy refill
                   (GDMA TX EOF callback)
                                  |
                    Two SRAM bounce buffers
@@ -46,9 +46,9 @@ These pixel-clock values come from panel devicetree configuration. RGB porches, 
                           RGB panel
 ```
 
-LCD_CAM timing runs continuously. GDMA TX reads prefilled internal-SRAM bounce buffers and supplies the LCD pixel stream. Each bounce completion triggers a callback that reserves the drained bounce, selects the required PSRAM source, and refills that bounce using **CPU `memcpy()`**. The bounce state machine validates ownership transitions; an invalid or late refill marks the pipeline for recovery.
+LCD_CAM timing runs continuously. GDMA TX reads prefilled internal-SRAM bounce buffers and supplies the LCD pixel stream. Each bounce completion triggers a callback that reserves the drained bounce, selects the required PSRAM source, and refills it using **CPU PIE 128-bit copying** for aligned transfers (or `memcpy()` when PIE is disabled or alignment/length requirements are not met). The bounce state machine validates ownership transitions; an invalid or late refill marks the pipeline for recovery.
 
-**GDMA memory-to-memory (M2M) is not used in the production refill path.** The production DMA is the LCD TX channel.
+**GDMA memory-to-memory (M2M) is not used in the scanout refill path.** The only GDMA channel managed by v2 is the LCD TX channel.
 
 ### Frame ownership
 
@@ -162,8 +162,12 @@ The Zephyr display API implements `write`, `get_capabilities`, `set_pixel_format
 The driver was exercised with **Zephyr 4.5.0**, an ESP32-S3 board definition configured for external PSRAM, LCD_CAM and GDMA TX, and LVGL 9.6 in the demo application. A representative selection is:
 
 ```ini
-# Select the v2 backend while the legacy backend still exists.
+# Select Driver v2 while the legacy backend is present.
 CONFIG_ESP32_LCD_RGB_BACKEND_V2=y
+
+# Selected stable Viewe configuration (also defaults in v2 Kconfig).
+CONFIG_ESP32_LCD_RGB_V2_LCD_TX_PRIORITY=2
+CONFIG_ESP32_LCD_RGB_V2_COPY_PIE=y
 
 # Display orientation (select one).
 CONFIG_ESP32_LCD_RGB_ROTATION_0=y
@@ -176,7 +180,7 @@ CONFIG_LOG=y
 CONFIG_ESP32_LCD_RGB_V2_STATS=y
 ```
 
-The local `Kconfig` currently provides a mutually exclusive v1/v2 backend choice and the v2 statistics toggle. **Once v1 is removed, update the backend selection and build rules** rather than leaving the legacy option documented as permanent. Rotation symbols belong to the surrounding project configuration and should be verified after that cleanup.
+The local `Kconfig` currently provides a mutually exclusive v1/v2 backend choice, LCD TX priority, the PIE/copy backend selector, and the statistics toggle. **Once v1 is removed, update the backend selection and build rules** rather than leaving the legacy option documented as permanent. Rotation symbols belong to the surrounding project configuration and should be verified after that cleanup.
 
 This README does not prescribe a universal board overlay. Verify actual GDMA channel, RGB pinctrl, timings, external-memory heap sizing and Zephyr configuration against the target board.
 
@@ -191,7 +195,8 @@ With `CONFIG_ESP32_LCD_RGB_V2_STATS=y`, a delayed work item reports scanout stat
 | `recoveries` | LCD TX recoveries performed |
 | `dma_err` | Nonzero status events from the GDMA callback |
 | `misses` | Diagnostic missed/pipeline count as reported by the build |
-| `refill_max` | Maximum measured CPU PSRAM→SRAM refill duration during the reporting window (µs) |
+| `refill_max` | Maximum measured PSRAM→SRAM bounce refill duration during the reporting window (µs) |
+| `v2 refill` | Selected backend, sample count, minimum/mean/maximum copy duration per reporting window (µs) |
 | `scan`, `queued`, `drawing` | Frame-manager ownership indices |
 | `acquired`, `submitted`, `latched`, `released` | Cumulative frame-management activity |
 | `short`, `pending`, `pipeline` | Short-frame, pending-fault and bounce-pipeline diagnostic counters |
@@ -203,7 +208,7 @@ The periodic work item itself does not run in the ISR. Keep costly logging and b
 
 ## 9. Why the production path does not use GDMA M2M
 
-Research evaluated a separate GDMA memory-to-memory channel for PSRAM→SRAM bounce refill. Data integrity eventually passed **100/100** transfers with 4,032-byte aligned M2M descriptor chunks and ISR-chained transfer rearming; however, LCD scanout and M2M competed for resources.
+Chapter VII evaluated a separate GDMA memory-to-memory channel for PSRAM→SRAM bounce refill. Data integrity eventually passed **100/100** transfers with 4,032-byte aligned M2M descriptor chunks and ISR-chained transfer rearming; however, LCD scanout and M2M competed for resources.
 
 Measurements on the **800 × 480** board, using 100 consecutive transfers of **16,000 bytes** each:
 
@@ -213,7 +218,29 @@ Measurements on the **800 × 480** board, using 100 consecutive transfers of **1
 | LCD ON; no LVGL | **17.91 MB/s** | 4 |
 | LCD ON with LVGL | **~17.41 MB/s** | 5 |
 
-These are **development measurements**, not interchangeable production FPS figures or direct `memcpy()`-versus-M2M performance benchmarks. The LCD ON test without LVGL shows that the conflict is present independently of GUI rendering. Adding M2M to the critical refill path would also introduce extra descriptor and synchronization complexity. **Production v2 retains CPU `memcpy()`**.
+These are **development measurements**, not interchangeable production FPS figures or direct `memcpy()`-versus-M2M performance benchmarks. The LCD ON test without LVGL shows that the conflict is present independently of GUI rendering. Adding M2M to the critical refill path would also introduce extra descriptor and synchronization complexity. **The cleaned v2 keeps CPU-based refill, defaults to PIE for aligned buffers, and falls back to `memcpy()` when needed.**
+
+### Chapter VIII: priority and CPU-copy selection
+
+After sustained M2M tests were ruled out for the scanout data path, the
+**800 × 480** Viewe development configuration selected **LCD GDMA TX priority 2**
+and **PIE enabled**, without M2M probes. In the reported 14-second run it
+showed **0 recoveries, 0 DMA errors and 0 missed deadlines** with an average
+16,000-byte refill around **279–286 µs**. This records the *selected operating
+point*, not proof that priority 2 outperforms priority 5 or that PIE outperforms
+`memcpy()` in a controlled head-to-head comparison.
+
+A separate ISR-chained M2M experiment completed 300/300 verified scratch
+copies but caused **14 LCD recoveries**, including 4 at M2M priority 0 despite
+LCD TX priority 5. Consequently both test probes were removed from v2.
+The previous standalone benchmark sources and test logs, if needed, belong
+in the repository's experiment history rather than in the production driver.
+
+**Migration note:** remove obsolete
+`CONFIG_ESP32_LCD_RGB_V2_M2M_*` settings from application `prj.conf`
+and overlays; assigning values to removed Kconfig symbols can generate build
+warnings/errors. `CONFIG_DMA_ESP32_MAX_DESCRIPTOR_NUM=16` is not needed by
+this cleanup unless another consumer requires it.
 
 ## 10. Constraints and maintenance notes
 
@@ -223,12 +250,13 @@ These are **development measurements**, not interchangeable production FPS figur
 4. **Memory bandwidth and interrupt latency matter.** Both CPU bounce refill and dirty-frame sync read external PSRAM; keep ISR refill and buffer ownership paths predictable.
 5. **Ownership and cache coherence matter.** Full-frame submission flushes the PSRAM cache before queuing. If adding another DMA engine or core, reassess data ownership and cache operations.
 6. **GDMA geometry is constrained.** New panel sizes may require different bounce lengths, descriptor sizes, assertions, and timing validation.
-7. **Recovery is not normal operation.** A nonzero recovery count during heavy stress should be investigated even if the image looks correct.
-8. **Input is separate.** The display driver does not implement GT911, pointer event mapping, or LVGL configuration.
+7. **PIE has specific constraints.** This implementation uses the Xtensa windowed ABI, 16-byte-aligned addresses and lengths, and saves/restores PIE registers and `CPENABLE`. The startup self-test is not a substitute for extended validation on every target.
+8. **Recovery is not normal operation.** A nonzero recovery count during heavy stress should be investigated even if the image looks correct.
+9. **Input is separate.** The display driver does not implement GT911, pointer event mapping, or LVGL configuration.
 
 ## 11. Suggested regression checklist
 
-- Build both 800 × 480 and 480 × 272 targets with diagnostics enabled and disabled.
+- Build both 800 × 480 and 480 × 272 targets with diagnostics enabled and disabled; validate PIE and its memcpy fallback.
 - Confirm pinctrl, requested PCLK, display colors and expected 48/34 EOF events per VSYNC.
 - Exercise repeated partial `display_write()` calls with `frame_incomplete = true`, followed by the final flush.
 - Test isolated and overlapping dirty tiles, screen edges, and a full-frame update.
@@ -244,6 +272,7 @@ These are **development measurements**, not interchangeable production FPS figur
 | --- | --- |
 | `display_esp32_lcd_cam_rgb_v2.c` | Zephyr display device registration, capabilities, orientation and public framebuffer API |
 | `rgb_v2_scanout.[ch]` | LCD_CAM clocks/timings, GDMA TX descriptors, SRAM bounce refill, VSYNC recovery, partial writes |
+| `rgb_v2_copy.[ch]`, `rgb_v2_pie_copy.S` | CPU bounce copy backend, aligned 128-bit PIE routine, `memcpy()` fallback, startup self-test |
 | `rgb_v2_bounce_state.[ch]` | Ownership/state transitions for the two SRAM bounces; refill tokens and fault handling |
 | `rgb_v2_frame_manager.[ch]` | Three-frame `FREE` / `DRAWING` / `QUEUED` / `SCANNING` lifecycle |
 | `rgb_v2_dirty.[ch]` | Dirty-tile tracking, publication and selective framebuffer synchronization |
@@ -253,4 +282,4 @@ These are **development measurements**, not interchangeable production FPS figur
 
 ---
 
-**Development status (November 2026):** Dricer v2 has been exercised on the two VIEWE ESP32-S3 RGB panels. The validated architecture uses triple PSRAM buffering, dirty-tile synchronization and CPU-refilled SRAM bounces feeding continuous GDMA TX. The driver is undergoing final cleanup and regression testing before the legacy backend is removed. This document describes the source implementation and development observations, **not a claim of production qualification**.
+**Development status (November 2026):** Driver v2 has been exercised on the two VIEWE ESP32-S3 RGB panels. The current architecture uses triple PSRAM buffering, dirty-tile synchronization and CPU-refilled SRAM bounces feeding continuous GDMA TX. The 800 × 480 panel passed a 14-second PIE/priority-2 observation with no reported LCD recovery; this is not long-run qualification. The driver is undergoing final cleanup and regression testing before the legacy backend is removed. This document describes the source implementation and development observations, **not a claim of production qualification**.

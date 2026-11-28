@@ -20,3 +20,26 @@ config ESP32_LCD_RGB_V2_STATS
     depends on ESP32_LCD_RGB_BACKEND_V2 && LOG
     help
       Statistics are collected in the interrupts but emitted from a worker.
+
+config ESP32_LCD_RGB_V2_LCD_TX_PRIORITY
+    int "LCD GDMA TX arbitration priority (0-5)"
+    depends on ESP32_LCD_RGB_BACKEND_V2
+    range 0 5
+    default 2
+    help
+      Select the GDMA arbitration priority for the LCD TX channel.
+      The supported range is 0-5 on this Zephyr 4.5.0 target.
+      Priority 2 is the validated project selection for Viewe 800x480.
+      This is a DMA channel priority, not the CPU interrupt priority.
+
+config ESP32_LCD_RGB_V2_COPY_PIE
+    bool "Use ESP32-S3 PIE 128-bit aligned bounce refill"
+    depends on ESP32_LCD_RGB_BACKEND_V2 && SOC_SERIES_ESP32S3
+    default y
+    help
+      Use ESP32-S3 PIE 128-bit load/store instructions to refill SRAM
+      bounce buffers from 16-byte-aligned PSRAM ranges. Other lengths and
+      alignments automatically fall back to memcpy(). A startup self-test
+      checks byte-for-byte correctness before LCD scanout starts.
+      Set to n to compare against standard CPU memcpy or to troubleshoot
+      the Xtensa PIE path. Copying occurs in the LCD DMA callback.

@@ -68,6 +68,11 @@ struct rgb_v2_scanout {
     uint32_t dma_errors;
     uint32_t recoveries;
     uint32_t refill_max_cycles;
+#if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
+    uint32_t refill_min_cycles;
+    uint64_t refill_sum_cycles;
+    uint32_t refill_samples;
+#endif
     bool recovery_needed;
 #if defined(CONFIG_ESP32_LCD_RGB_V2_STATS)
     /* Diagnostic-only counters; updated in ISR, sampled by stats_work. */

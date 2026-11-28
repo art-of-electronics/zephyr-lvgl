@@ -9,4 +9,7 @@ zephyr_library_sources(
     rgb_v2_frame_manager.c
     rgb_v2_dirty.c
     rgb_v2_rotation.c
+    rgb_v2_copy.c
 )
+
+zephyr_library_sources_ifdef(CONFIG_ESP32_LCD_RGB_V2_COPY_PIE rgb_v2_pie_copy.S)
