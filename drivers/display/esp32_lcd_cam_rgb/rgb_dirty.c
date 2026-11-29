@@ -97,8 +97,8 @@ int rgb_dirty_sync(struct rgb_dirty_tracker *tracker, uint8_t destination,
     uint32_t rows = 0U;
     size_t offset = 0U;
 
-    if ((NULL == tracker) || (NULL == source_pixels) || (NULL == destination_pixels) ||
-        (destination >= RGB_FRAME_COUNT) || (source_pixels == destination_pixels)) {
+    if ((NULL == tracker) || (destination >= RGB_FRAME_COUNT) || (NULL == source_pixels) || 
+        (NULL == destination_pixels) || (source_pixels == destination_pixels)) {
         return -EINVAL;
     }
 

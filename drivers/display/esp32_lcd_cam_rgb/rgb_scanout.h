@@ -113,8 +113,7 @@ int rgb_scanout_init(struct rgb_scanout *scanout);
  * @note Thread context only. The caller retains exclusive ownership
  *       until the framebuffer is submitted or cancelled.
  */
-int rgb_scanout_acquire(struct rgb_scanout *scanout, uint8_t *index,
-                        uint16_t **pixels);
+int rgb_scanout_acquire(struct rgb_scanout *scanout, uint8_t *index, uint16_t **pixels);
 
 /**
  * @brief Submit a completed framebuffer for display.

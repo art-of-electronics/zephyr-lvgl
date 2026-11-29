@@ -46,12 +46,12 @@ int rgb_rotation_rect(uint16_t physical_width, uint16_t physical_height,
     uint16_t logical_width = 0U;
     uint16_t logical_height = 0U;
 
-    if ((NULL == logical) || (NULL == physical) || (RGB_ROTATION_270 < rotation)) {
+    if ((RGB_ROTATION_270 < rotation) || (NULL == logical) || (NULL == physical)) {
         return -EINVAL;
     }
     
     rgb_rotation_dimensions(physical_width, physical_height, rotation,
-                               &logical_width, &logical_height);
+                            &logical_width, &logical_height);
     if ((0U == logical->width) || (0U == logical->height) ||
         ((uint32_t)logical->x + logical->width > logical_width) ||
         ((uint32_t)logical->y + logical->height > logical_height)) {

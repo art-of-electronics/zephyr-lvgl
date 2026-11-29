@@ -15,9 +15,9 @@
 /*****************************************************************************
                           PRIVATE DEFINES / MACROS
 *****************************************************************************/
-#define RGB_PIE_ALIGNMENT    (16U)
-#define RGB_TEST_BYTES       (256U)
-#define RGB_TEST_GUARD       (16U)
+#define RGB_PIE_ALIGNMENT   (16U)
+#define RGB_TEST_BYTES      (256U)
+#define RGB_TEST_GUARD      (16U)
 
 #if defined(CONFIG_ESP32_LCD_RGB_COPY_PIE)
 /* CPENABLE[3] selects the ESP32-S3 TIE/PIE coprocessor. */
@@ -64,9 +64,8 @@ static void rgb_pie_copy(void *destination, const void *source, size_t size)
 void rgb_copy_bounce(void *destination, const void *source, size_t size)
 {
 #if defined(CONFIG_ESP32_LCD_RGB_COPY_PIE)
-    if ((0U != size) &&
-        (0U == (((uintptr_t)destination | (uintptr_t)source | size) &
-                (RGB_PIE_ALIGNMENT - 1U)))) {
+    if ((0U == (((uintptr_t)destination | (uintptr_t)source | size) &
+                (RGB_PIE_ALIGNMENT - 1U))) && (0U != size)) {
         rgb_pie_copy(destination, source, size);
         return;
     }

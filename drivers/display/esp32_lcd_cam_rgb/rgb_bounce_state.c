@@ -142,7 +142,7 @@ int rgb_bounce_eof(struct rgb_bounce_engine *engine, uint8_t completed_index)
 int rgb_bounce_refill_begin(struct rgb_bounce_engine *engine, uint8_t index,
                             struct rgb_refill_token *token)
 {
-    if ((NULL == engine) || (NULL == token) || (false == rgb_valid_index(index))) {
+    if ((NULL == engine) || (false == rgb_valid_index(index)) || (NULL == token)) {
         return -EINVAL;
     }
 

@@ -40,8 +40,7 @@ struct rgb_dirty_tracker {
  * @note Framebuffer 0 is initially considered complete, while the remaining
  *       framebuffers require synchronization.
  */
-int rgb_dirty_init(struct rgb_dirty_tracker *tracker,
-                   uint16_t width, uint16_t height);
+int rgb_dirty_init(struct rgb_dirty_tracker *tracker, uint16_t width, uint16_t height);
 
 /**
  * @brief Synchronize obsolete tiles in the destination framebuffer.
