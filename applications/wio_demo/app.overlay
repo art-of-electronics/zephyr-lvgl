@@ -1,0 +1,9 @@
+&{/lcd_backlight_en} {
+    status = "disabled";
+};
+
+/ {
+    zephyr,user {
+        backlight-gpios = <&portc 5 GPIO_ACTIVE_HIGH>;
+    };
+};

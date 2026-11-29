@@ -21,7 +21,7 @@
 #include <zephyr/usb/usbd.h>
 #include <zephyr/logging/log.h>
 
-#include "usb_bootloader.h"
+#include <usb_bootloader.h>
 
 
 /*****************************************************************************
