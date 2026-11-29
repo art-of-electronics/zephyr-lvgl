@@ -1,16 +1,24 @@
+/**
+ * @file usb_bootloader.h
+ * @brief USB CDC ACM bootloader activation.
+ */
+
 #ifndef USB_BOOTLOADER_H
 #define USB_BOOTLOADER_H
 
-/**
- * @file usb_bootloader.h
- * @brief USB-triggered bootloader activation.
- *
- * Provides automatic entry into the Adafruit UF2
- * bootloader using the CDC ACM 1200 baud mechanism.
- */
+/*****************************************************************************
+                                    INCLUDES
+*****************************************************************************/
 
+/*****************************************************************************
+                       PUBLIC DEFINES / MACROS / ENUMS
+*****************************************************************************/
+
+/*****************************************************************************
+                         PUBLIC INTERFACE DECLARATION
+*****************************************************************************/
 /**
- * @brief  Initialize USB bootloader monitoring.
+ * @brief Initialize USB CDC ACM and bootloader support.
  * @return 0 on success, negative errno on failure.
  */
 int usb_bootloader_init(void);
