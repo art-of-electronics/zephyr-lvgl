@@ -11,8 +11,8 @@
 /*****************************************************************************
                        PUBLIC DEFINES / MACROS / ENUMS
 *****************************************************************************/
-#define RGB_BOUNCE_COUNT       (2U)
-#define RGB_NO_ACTIVE_BOUNCE  (UINT8_MAX)
+#define RGB_BOUNCE_COUNT        (2U)
+#define RGB_NO_ACTIVE_BOUNCE    (UINT8_MAX)
 
 enum rgb_bounce_state {
     RGB_BOUNCE_EMPTY = 0,
