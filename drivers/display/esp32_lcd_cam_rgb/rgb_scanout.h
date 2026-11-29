@@ -1,5 +1,5 @@
-#ifndef RGB_SCANOUT_H_
-#define RGB_SCANOUT_H_
+#ifndef RGB_SCANOUT_H
+#define RGB_SCANOUT_H
 
 /*****************************************************************************
                                     INCLUDES
