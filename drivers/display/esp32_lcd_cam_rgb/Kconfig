@@ -1,10 +1,37 @@
 config ESP32_LCD_CAM_RGB
     bool "ESP32-S3 LCD_CAM RGB display driver"
-    default y if DT_HAS_ESPRESSIF_ESP32_LCD_CAM_RGB_ENABLED
-    depends on DISPLAY
     depends on SOC_SERIES_ESP32S3
-    depends on DMA
-    depends on PINCTRL
+    depends on DISPLAY
     help
-      Enable the RGB display driver using the ESP32-S3
-      LCD_CAM peripheral and GDMA.
+      Enable the ESP32-S3 LCD_CAM RGB driver with triple
+      PSRAM framebuffers and partial display writes.
+
+config ESP32_LCD_RGB_STATS
+    bool "Log scanout counters once per second"
+    default y
+    depends on ESP32_LCD_CAM_RGB && LOG
+    help
+      Statistics are collected in the interrupts but emitted from a worker.
+
+config ESP32_LCD_RGB_LCD_TX_PRIORITY
+    int "LCD GDMA TX arbitration priority (0-5)"
+    depends on ESP32_LCD_CAM_RGB
+    range 0 5
+    default 2
+    help
+      Select the GDMA arbitration priority for the LCD TX channel.
+      The supported range is 0-5 on this Zephyr 4.5.0 target.
+      Priority 2 is the validated project selection for Viewe 800x480.
+      This is a DMA channel priority, not the CPU interrupt priority.
+
+config ESP32_LCD_RGB_COPY_PIE
+    bool "Use ESP32-S3 PIE 128-bit aligned bounce refill"
+    depends on ESP32_LCD_CAM_RGB && SOC_SERIES_ESP32S3
+    default y
+    help
+      Use ESP32-S3 PIE 128-bit load/store instructions to refill SRAM
+      bounce buffers from 16-byte-aligned PSRAM ranges. Other lengths and
+      alignments automatically fall back to memcpy(). A startup self-test
+      checks byte-for-byte correctness before LCD scanout starts.
+      Set to n to compare against standard CPU memcpy or to troubleshoot
+      the Xtensa PIE path. Copying occurs in the LCD DMA callback.
