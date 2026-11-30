@@ -7,3 +7,12 @@
         backlight-gpios = <&portc 5 GPIO_ACTIVE_HIGH>;
     };
 };
+
+/*
+ * Enable blocking CDC ACM polling transmission to prevent
+ * TX data loss when the current USB Full Speed packet
+ * buffer becomes full.
+ */
+&board_cdc_acm_uart {
+    hw-flow-control;
+};
