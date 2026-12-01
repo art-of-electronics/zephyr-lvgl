@@ -357,7 +357,6 @@ int peripherals_microphone_get(uint16_t *const sample)
     return adc_sample_get(&microphone_adc, sample);
 }
 
-
 int peripherals_light_get(uint16_t *const sample)
 {
     if (true != initialized) {
