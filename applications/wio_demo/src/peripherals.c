@@ -22,6 +22,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/drivers/pwm.h>
 #include <zephyr/drivers/sensor.h>
+#include <zephyr/drivers/adc.h>
 
 #include <peripherals.h>
 
@@ -36,6 +37,7 @@ LOG_MODULE_REGISTER(peripherals, LOG_LEVEL_INF);
 #define JOYSTICK_NODE       DT_NODELABEL(joystick)
 #define BUZZER_NODE         DT_PATH(zephyr_user)
 #define ACCELEROMETER_NODE  DT_ALIAS(accel0)
+#define OBOARD_ANALOG_NODE  DT_PATH(zephyr_user)
 
 #define INPUT_RELEASED  (0)
 #define BUZZER_DUTY_CYCLE_DIVISOR   (2U)
@@ -49,6 +51,10 @@ static const struct device *const buttons_dev = DEVICE_DT_GET(BUTTONS_NODE);
 static const struct device *const joystick_dev = DEVICE_DT_GET(JOYSTICK_NODE);
 static const struct pwm_dt_spec buzzer_pwm = PWM_DT_SPEC_GET(BUZZER_NODE);
 static const struct device *const accelerometer_dev = DEVICE_DT_GET(ACCELEROMETER_NODE);
+static const struct adc_dt_spec microphone_adc = ADC_DT_SPEC_GET_BY_NAME(OBOARD_ANALOG_NODE, microphone);
+static const struct adc_dt_spec light_adc = ADC_DT_SPEC_GET_BY_NAME(OBOARD_ANALOG_NODE, light_sensor);
+
+K_MUTEX_DEFINE(adc_mutex);
 
 static atomic_t button_states = ATOMIC_INIT(0);
 static bool initialized = false;
@@ -84,7 +90,7 @@ INPUT_CALLBACK_DEFINE_NAMED(DEVICE_DT_GET(JOYSTICK_NODE), input_callback, NULL, 
 *****************************************************************************/
 /**
  * @brief Convert an input event code to a button identifier.
- * @param code Zephyr input event code.
+ * @param [in] code Zephyr input event code.
  * @return Button identifier or PERIPHERALS_BUTTON_COUNT
  *         if the input code is unsupported.
  */
@@ -104,8 +110,8 @@ static peripherals_button_t input_code_to_button(uint16_t code)
 
 /**
  * @brief Handle button and joystick input events.
- * @param event Input event.
- * @param user_data Optional callback user data.
+ * @param [in] event Input event.
+ * @param [in] user_data Optional callback user data.
  */
 static void input_callback(struct input_event *event, void *user_data)
 {
@@ -133,6 +139,50 @@ static void input_callback(struct input_event *event, void *user_data)
     LOG_INF("Button %u: %s", (unsigned int)button, (true == pressed) ? ("PRESSED") : ("RELEASED"));
 }
 
+/**
+ * @brief Read a single sample from the specified ADC channel.
+ * @param[in] adc ADC channel specification.
+ * @param[out] sample Pointer to the raw ADC sample.
+ * @return 0 on success, negative errno on failure.
+ */
+static int adc_sample_get(const struct adc_dt_spec *const adc, uint16_t *const sample)
+{
+    uint16_t raw_sample = 0U;
+    struct adc_sequence sequence = {
+        .buffer = &raw_sample,
+        .buffer_size = sizeof(raw_sample),
+    };
+
+    int ret = 0;
+
+    if ((NULL == adc) || (NULL == sample)) {
+        return -EINVAL;
+    }
+
+    ret = adc_sequence_init_dt(adc, &sequence);
+    if (0 != ret) {
+        return ret;
+    }
+
+    ret = k_mutex_lock(&adc_mutex, K_FOREVER);
+    if (0 != ret) {
+        return ret;
+    }
+
+    ret = adc_channel_setup_dt(adc);
+    if (0 == ret) {
+        ret = adc_read_dt(adc, &sequence);
+    }
+
+    (void)k_mutex_unlock(&adc_mutex);
+
+    if (0 == ret) {
+        *sample = raw_sample;
+    }
+
+    return ret;
+}
+
 
 /*****************************************************************************
                         PUBLIC FUNCTION IMPLEMENTATIONS
@@ -141,28 +191,38 @@ int peripherals_init(void)
 {
     int ret = 0;
 
-    if (false == gpio_is_ready_dt(&led_gpio)) {
+    if (true != gpio_is_ready_dt(&led_gpio)) {
         LOG_ERR("LED GPIO device not ready");
         return -ENODEV;
     }
 
-    if (false == device_is_ready(buttons_dev)) {
+    if (true != device_is_ready(buttons_dev)) {
         LOG_ERR("Buttons device not ready");
         return -ENODEV;
     }
 
-    if (false == device_is_ready(joystick_dev)) {
+    if (true != device_is_ready(joystick_dev)) {
         LOG_ERR("Joystick device not ready");
         return -ENODEV;
     }
 
-    if (false == pwm_is_ready_dt(&buzzer_pwm)) {
+    if (true != pwm_is_ready_dt(&buzzer_pwm)) {
         LOG_ERR("Buzzer PWM device is not ready");
         return -ENODEV;
     }
 
-    if (false == device_is_ready(accelerometer_dev)) {
+    if (true != device_is_ready(accelerometer_dev)) {
         LOG_ERR("Accelerometer device is not ready");
+        return -ENODEV;
+    }
+
+    if (true != adc_is_ready_dt(&microphone_adc)) {
+        LOG_ERR("Microphone ADC device is not ready");
+        return -ENODEV;
+    }
+
+    if (true != adc_is_ready_dt(&light_adc)) {
+        LOG_ERR("Light sensor ADC device is not ready");
         return -ENODEV;
     }
 
@@ -178,6 +238,18 @@ int peripherals_init(void)
         return ret;
     }
 
+    ret = adc_channel_setup_dt(&microphone_adc);
+    if (0 != ret) {
+        LOG_ERR("Microphone ADC configuration failed: %d", ret);
+        return ret;
+    }
+
+    ret = adc_channel_setup_dt(&light_adc);
+    if (0 != ret) {
+        LOG_ERR("Light sensor ADC configuration failed: %d", ret);
+        return ret;
+    }
+
     initialized = true;
     LOG_INF("Onboard peripherals initialized");
 
@@ -186,7 +258,7 @@ int peripherals_init(void)
 
 int peripherals_led_set(bool enabled)
 {
-    if (false == initialized) {
+    if (true != initialized) {
         return -ENODEV;
     }
 
@@ -195,7 +267,7 @@ int peripherals_led_set(bool enabled)
 
 int peripherals_led_toggle(void)
 {
-    if (false == initialized) {
+    if (true != initialized) {
         return -ENODEV;
     }
 
@@ -207,7 +279,7 @@ int peripherals_buzzer_start(uint32_t frequency)
     uint32_t period = 0U;
     uint32_t pulse = 0U;
 
-    if (false == initialized) {
+    if (true != initialized) {
         return -ENODEV;
     }
 
@@ -227,7 +299,7 @@ int peripherals_buzzer_start(uint32_t frequency)
 
 int peripherals_buzzer_stop(void)
 {
-    if (false == initialized) {
+    if (true != initialized) {
         return -ENODEV;
     }
 
@@ -239,7 +311,7 @@ int peripherals_acceleration_get(peripherals_acceleration_t *const acceleration)
     struct sensor_value values[3] = {0};
     int ret = 0;
 
-    if (false == initialized) {
+    if (true != initialized) {
         return -ENODEV;
     }
 
@@ -274,4 +346,23 @@ bool peripherals_button_is_pressed(peripherals_button_t button)
     }
 
     return pressed;
+}
+
+int peripherals_microphone_get(uint16_t *const sample)
+{
+    if (true != initialized) {
+        return -ENODEV;
+    }
+
+    return adc_sample_get(&microphone_adc, sample);
+}
+
+
+int peripherals_light_get(uint16_t *const sample)
+{
+    if (true != initialized) {
+        return -ENODEV;
+    }
+
+    return adc_sample_get(&light_adc, sample);
 }

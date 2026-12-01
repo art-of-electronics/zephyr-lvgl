@@ -86,4 +86,18 @@ int peripherals_acceleration_get(peripherals_acceleration_t *const acceleration)
  */
 bool peripherals_button_is_pressed(peripherals_button_t button);
 
+/**
+ * @brief Read the current onboard microphone sample.
+ * @param[out] sample Pointer to the raw 12-bit ADC sample (0-4095).
+ * @return 0 on success, negative errno on failure.
+ */
+int peripherals_microphone_get(uint16_t *const sample);
+
+/**
+ * @brief Read the current ambient light sensor sample.
+ * @param[out] sample Pointer to the raw 12-bit ADC sample (0-4095).
+ * @return 0 on success, negative errno on failure.
+ */
+int peripherals_light_get(uint16_t *const sample);
+
 #endif // PERIPHERALS_H

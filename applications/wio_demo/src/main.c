@@ -72,6 +72,7 @@ int main (void) {
         k_msleep(PERIPHERALS_TEST_PERIOD_MS);
     }
 */
+/*
     peripherals_acceleration_t acceleration = {0};
 
     while (true) {
@@ -86,5 +87,26 @@ int main (void) {
         }
 
         k_msleep(200U);
+    }
+*/
+    uint16_t microphone_sample = 0U;
+    uint16_t light_sample = 0U;
+
+    while (true) {
+        ret = peripherals_microphone_get(&microphone_sample);
+        if (0 != ret) {
+            LOG_ERR("Microphone read failed: %d", ret);
+        }
+
+        ret = peripherals_light_get(&light_sample);
+        if (0 != ret) {
+            LOG_ERR("Light sensor read failed: %d", ret);
+        }
+
+        LOG_INF("Microphone: %u | Light: %u",
+                (unsigned int)microphone_sample,
+                (unsigned int)light_sample);
+
+        k_msleep(100U);
     }
 }
