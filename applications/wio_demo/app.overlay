@@ -1,3 +1,6 @@
+#include <zephyr/dt-bindings/pwm/pwm.h>
+#include <dt-bindings/pinctrl/samd51p-pinctrl.h>
+
 &{/lcd_backlight_en} {
     status = "disabled";
 };
@@ -5,7 +8,25 @@
 / {
     zephyr,user {
         backlight-gpios = <&portc 5 GPIO_ACTIVE_HIGH>;
+        pwms = <&tcc0 4 PWM_USEC(500)>;
     };
+};
+
+&pinctrl {
+    buzzer_pwm_default: buzzer_pwm_default {
+        group1 {
+            pinmux = <PD11F_TCC0_WO4>;
+        };
+    };
+};
+
+&tcc0 {
+    status = "okay";
+    compatible = "atmel,sam0-tcc-pwm";
+    prescaler = <8>;
+    #pwm-cells = <2>;
+    pinctrl-0 = <&buzzer_pwm_default>;
+    pinctrl-names = "default";
 };
 
 /*

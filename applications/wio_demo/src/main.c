@@ -43,6 +43,25 @@ int main (void) {
         return ret;
     }
 
+    ret = peripherals_buzzer_start(1000U);
+    if (0 != ret) {
+        LOG_ERR("Buzzer start failed: %d", ret);
+    }
+
+    k_msleep(200U);
+
+    ret = peripherals_buzzer_start(2000U);
+    if (0 != ret) {
+        LOG_ERR("Buzzer frequency change failed: %d", ret);
+    }
+
+    k_msleep(200U);
+
+    ret = peripherals_buzzer_stop();
+    if (0 != ret) {
+        LOG_ERR("Buzzer stop failed: %d", ret);
+    }
+/*
     while (true) {
 
         ret = peripherals_led_set(peripherals_button_is_pressed(PERIPHERALS_BUTTON_1));
@@ -51,5 +70,21 @@ int main (void) {
         }
 
         k_msleep(PERIPHERALS_TEST_PERIOD_MS);
+    }
+*/
+    peripherals_acceleration_t acceleration = {0};
+
+    while (true) {
+        ret = peripherals_acceleration_get(&acceleration);
+        if (0 == ret) {
+            LOG_INF("Acceleration: X=%.3f Y=%.3f Z=%.3f m/s^2",
+                    (double)acceleration.x,
+                    (double)acceleration.y,
+                    (double)acceleration.z);
+        } else {
+            LOG_ERR("Acceleration read failed: %d", ret);
+        }
+
+        k_msleep(200U);
     }
 }

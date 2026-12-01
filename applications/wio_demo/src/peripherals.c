@@ -20,6 +20,8 @@
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/drivers/pwm.h>
+#include <zephyr/drivers/sensor.h>
 
 #include <peripherals.h>
 
@@ -29,11 +31,14 @@
 *****************************************************************************/
 LOG_MODULE_REGISTER(peripherals, LOG_LEVEL_INF);
 
-#define LED_NODE        DT_ALIAS(led0)
-#define BUTTONS_NODE    DT_NODELABEL(buttons)
-#define JOYSTICK_NODE   DT_NODELABEL(joystick)
+#define LED_NODE            DT_ALIAS(led0)
+#define BUTTONS_NODE        DT_NODELABEL(buttons)
+#define JOYSTICK_NODE       DT_NODELABEL(joystick)
+#define BUZZER_NODE         DT_PATH(zephyr_user)
+#define ACCELEROMETER_NODE  DT_ALIAS(accel0)
 
 #define INPUT_RELEASED  (0)
+#define BUZZER_DUTY_CYCLE_DIVISOR   (2U)
 
 
 /*****************************************************************************
@@ -42,6 +47,8 @@ LOG_MODULE_REGISTER(peripherals, LOG_LEVEL_INF);
 static const struct gpio_dt_spec led_gpio = GPIO_DT_SPEC_GET(LED_NODE, gpios);
 static const struct device *const buttons_dev = DEVICE_DT_GET(BUTTONS_NODE);
 static const struct device *const joystick_dev = DEVICE_DT_GET(JOYSTICK_NODE);
+static const struct pwm_dt_spec buzzer_pwm = PWM_DT_SPEC_GET(BUZZER_NODE);
+static const struct device *const accelerometer_dev = DEVICE_DT_GET(ACCELEROMETER_NODE);
 
 static atomic_t button_states = ATOMIC_INIT(0);
 static bool initialized = false;
@@ -149,9 +156,25 @@ int peripherals_init(void)
         return -ENODEV;
     }
 
+    if (false == pwm_is_ready_dt(&buzzer_pwm)) {
+        LOG_ERR("Buzzer PWM device is not ready");
+        return -ENODEV;
+    }
+
+    if (false == device_is_ready(accelerometer_dev)) {
+        LOG_ERR("Accelerometer device is not ready");
+        return -ENODEV;
+    }
+
     ret = gpio_pin_configure_dt(&led_gpio, GPIO_OUTPUT_INACTIVE);
     if (0 != ret) {
         LOG_ERR("LED GPIO configuration failed: %d", ret);
+        return ret;
+    }
+
+    ret = pwm_set_pulse_dt(&buzzer_pwm, 0U);
+    if (0 != ret) {
+        LOG_ERR("Buzzer initialization failed: %d", ret);
         return ret;
     }
 
@@ -177,6 +200,68 @@ int peripherals_led_toggle(void)
     }
 
     return gpio_pin_toggle_dt(&led_gpio);
+}
+
+int peripherals_buzzer_start(uint32_t frequency)
+{
+    uint32_t period = 0U;
+    uint32_t pulse = 0U;
+
+    if (false == initialized) {
+        return -ENODEV;
+    }
+
+    if (0U == frequency) {
+        return -EINVAL;
+    }
+
+    period = PWM_HZ(frequency);
+    pulse = period / BUZZER_DUTY_CYCLE_DIVISOR;
+
+    if (0U == pulse) {
+        return -EINVAL;
+    }
+
+    return pwm_set_dt(&buzzer_pwm, period, pulse);
+}
+
+int peripherals_buzzer_stop(void)
+{
+    if (false == initialized) {
+        return -ENODEV;
+    }
+
+    return pwm_set_pulse_dt(&buzzer_pwm, 0U);
+}
+
+int peripherals_acceleration_get(peripherals_acceleration_t *const acceleration)
+{
+    struct sensor_value values[3] = {0};
+    int ret = 0;
+
+    if (false == initialized) {
+        return -ENODEV;
+    }
+
+    if (NULL == acceleration) {
+        return -EINVAL;
+    }
+
+    ret = sensor_sample_fetch(accelerometer_dev);
+    if (0 != ret) {
+        return ret;
+    }
+
+    ret = sensor_channel_get(accelerometer_dev, SENSOR_CHAN_ACCEL_XYZ, values);
+    if (0 != ret) {
+        return ret;
+    }
+
+    acceleration->x = sensor_value_to_float(&values[0]);
+    acceleration->y = sensor_value_to_float(&values[1]);
+    acceleration->z = sensor_value_to_float(&values[2]);
+
+    return 0;
 }
 
 bool peripherals_button_is_pressed(peripherals_button_t button)

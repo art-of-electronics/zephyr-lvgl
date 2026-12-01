@@ -48,7 +48,7 @@ int peripherals_init(void);
 
 /**
  * @brief Set the onboard LED state.
- * @param enabled True to enable the LED.
+ * @param [in] enabled True to enable the LED.
  * @return 0 on success, negative errno on failure.
  */
 int peripherals_led_set(bool enabled);
@@ -60,17 +60,30 @@ int peripherals_led_set(bool enabled);
 int peripherals_led_toggle(void);
 
 /**
- * @brief Get the current button state.
- * @param button Button or joystick identifier.
- * @return True if pressed, false otherwise.
+ * @brief Start the onboard buzzer at the specified frequency.
+ * @param [in] frequency Buzzer frequency in Hz.
+ * @return 0 on success, negative errno on failure.
  */
 int peripherals_buzzer_start(uint32_t frequency);
 
-
+/**
+ * @brief Stop the onboard buzzer.
+ * @return 0 on success, negative errno on failure.
+ */
 int peripherals_buzzer_stop(void);
 
+/**
+ * @brief Read the current three-axis acceleration.
+ * @param [out] acceleration Pointer to the acceleration output structure.
+ * @return 0 on success, negative errno on failure.
+ */
 int peripherals_acceleration_get(peripherals_acceleration_t *const acceleration);
 
+/**
+ * @brief Check whether the specified button is currently pressed.
+ * @param [in] button Button or joystick input identifier.
+ * @return true if the input is pressed, false otherwise.
+ */
 bool peripherals_button_is_pressed(peripherals_button_t button);
 
 #endif // PERIPHERALS_H
