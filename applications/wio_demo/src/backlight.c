@@ -5,6 +5,9 @@
  * Implements software PWM using a Zephyr kernel timer.
  */
 
+ /*****************************************************************************
+                                    INCLUDES
+*****************************************************************************/
 #include <errno.h>
 #include <stdbool.h>
 #include <stdint.h>

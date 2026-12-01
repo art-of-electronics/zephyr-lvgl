@@ -10,4 +10,6 @@ target_sources(app PRIVATE
     src/usb_bootloader.c
     src/backlight.c
     src/peripherals.c
+    src/display.c
+    src/gui.c
 )

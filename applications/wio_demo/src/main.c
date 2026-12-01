@@ -9,10 +9,14 @@
 #include <usb_bootloader.h>
 #include <backlight.h>
 #include <peripherals.h>
+#include <display.h>
+#include <gui.h>
 
 LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
 #define BACKLIGHT_DEFAULT_PERCENT   (65U)
+
+#define GUI_PROCESS_PERIOD_MS       (5U)
 
 // Temporary defines
 #define TEST_DELAY_MS               (2000U)
@@ -61,52 +65,20 @@ int main (void) {
     if (0 != ret) {
         LOG_ERR("Buzzer stop failed: %d", ret);
     }
-/*
-    while (true) {
 
-        ret = peripherals_led_set(peripherals_button_is_pressed(PERIPHERALS_BUTTON_1));
-        if (0 != ret) {
-            LOG_ERR("LED control failed: %d", ret);
-        }
-
-        k_msleep(PERIPHERALS_TEST_PERIOD_MS);
+    ret = display_init();
+    if (0 != ret) {
+        return ret;
     }
-*/
-/*
-    peripherals_acceleration_t acceleration = {0};
 
-    while (true) {
-        ret = peripherals_acceleration_get(&acceleration);
-        if (0 == ret) {
-            LOG_INF("Acceleration: X=%.3f Y=%.3f Z=%.3f m/s^2",
-                    (double)acceleration.x,
-                    (double)acceleration.y,
-                    (double)acceleration.z);
-        } else {
-            LOG_ERR("Acceleration read failed: %d", ret);
-        }
-
-        k_msleep(200U);
+    ret = gui_init();
+    if (0 != ret) {
+        return ret;
     }
-*/
-    uint16_t microphone_sample = 0U;
-    uint16_t light_sample = 0U;
 
     while (true) {
-        ret = peripherals_microphone_get(&microphone_sample);
-        if (0 != ret) {
-            LOG_ERR("Microphone read failed: %d", ret);
-        }
+        gui_process();
 
-        ret = peripherals_light_get(&light_sample);
-        if (0 != ret) {
-            LOG_ERR("Light sensor read failed: %d", ret);
-        }
-
-        LOG_INF("Microphone: %u | Light: %u",
-                (unsigned int)microphone_sample,
-                (unsigned int)light_sample);
-
-        k_msleep(100U);
+        k_msleep(GUI_PROCESS_PERIOD_MS);
     }
 }

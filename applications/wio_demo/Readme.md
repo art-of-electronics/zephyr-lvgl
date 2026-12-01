@@ -1,4 +1,4 @@
-# WIO Terminal demo
+# WIO Terminal D51R demo
 
 
 ## USB Bootloader and Flashing
