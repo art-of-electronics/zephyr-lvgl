@@ -33,7 +33,6 @@
     pinctrl-names = "default";
 };
 
-/* Analog peripheral pin configuration. */
 &pinctrl {
     adc1_default: adc1_default {
         group1 {
@@ -68,6 +67,10 @@
         zephyr,input-positive = <15>;
         zephyr,resolution = <12>;
     };
+};
+
+&joystick {
+    debounce-interval-ms = <10>;
 };
 
 /*
