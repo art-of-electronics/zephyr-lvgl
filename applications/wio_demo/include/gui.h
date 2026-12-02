@@ -32,4 +32,9 @@ int gui_init(void);
  */
 void gui_process(void);
 
+/**
+ * @brief Update the displayed operating mode.
+ */
+void gui_mode_update(void);
+
 #endif // GUI_H

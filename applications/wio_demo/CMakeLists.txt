@@ -12,4 +12,5 @@ target_sources(app PRIVATE
     src/peripherals.c
     src/display.c
     src/gui.c
+    src/morph_ball.c
 )

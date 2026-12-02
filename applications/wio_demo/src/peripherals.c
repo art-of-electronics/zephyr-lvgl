@@ -88,12 +88,6 @@ INPUT_CALLBACK_DEFINE_NAMED(DEVICE_DT_GET(JOYSTICK_NODE), input_callback, NULL, 
 /*****************************************************************************
                        PRIVATE FUNCTION IMPLEMENTATIONS
 *****************************************************************************/
-/**
- * @brief Convert an input event code to a button identifier.
- * @param [in] code Zephyr input event code.
- * @return Button identifier or PERIPHERALS_BUTTON_COUNT
- *         if the input code is unsupported.
- */
 static peripherals_button_t input_code_to_button(uint16_t code)
 {
     peripherals_button_t button = PERIPHERALS_BUTTON_COUNT;
@@ -108,11 +102,6 @@ static peripherals_button_t input_code_to_button(uint16_t code)
     return button;
 }
 
-/**
- * @brief Handle button and joystick input events.
- * @param [in] event Input event.
- * @param [in] user_data Optional callback user data.
- */
 static void input_callback(struct input_event *event, void *user_data)
 {
     peripherals_button_t button = PERIPHERALS_BUTTON_COUNT;
@@ -139,12 +128,6 @@ static void input_callback(struct input_event *event, void *user_data)
     LOG_INF("Button %u: %s", (unsigned int)button, (true == pressed) ? ("PRESSED") : ("RELEASED"));
 }
 
-/**
- * @brief Read a single sample from the specified ADC channel.
- * @param[in] adc ADC channel specification.
- * @param[out] sample Pointer to the raw ADC sample.
- * @return 0 on success, negative errno on failure.
- */
 static int adc_sample_get(const struct adc_dt_spec *const adc, uint16_t *const sample)
 {
     uint16_t raw_sample = 0U;

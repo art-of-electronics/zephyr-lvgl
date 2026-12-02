@@ -29,14 +29,14 @@
 *****************************************************************************/
 LOG_MODULE_REGISTER(usb_bootloader, LOG_LEVEL_INF);
 
-/* Bootloader configuration. */
+// Bootloader configuration
 #define BOOTLOADER_BAUD_RATE        (1200U)
 #define BOOTLOADER_MAGIC            (0xF01669EFUL)
 
 #define SRAM_END_ADDRESS            \
     (DT_REG_ADDR(DT_NODELABEL(sram0)) + DT_REG_SIZE(DT_NODELABEL(sram0)))
 
-/* USB device configuration. */
+// USB device configuration
 #define USB_VENDOR_ID               (0x2FE3U)
 #define USB_PRODUCT_ID              (0x0004U)
 #define USB_CONFIGURATION_ID        (1U)
@@ -54,10 +54,10 @@ LOG_MODULE_REGISTER(usb_bootloader, LOG_LEVEL_INF);
 /*****************************************************************************
                      PRIVATE STRUCTS / ENUMS / VARIABLES
 *****************************************************************************/
-/* CDC ACM device. */
+// CDC ACM device
 static const struct device *const cdc_dev = DEVICE_DT_GET_ONE(zephyr_cdc_acm_uart);
 
-/* USB device context and descriptors. */
+// USB device context and descriptors
 USBD_DEVICE_DEFINE(usb_ctx, DEVICE_DT_GET(DT_NODELABEL(zephyr_udc0)),
                    USB_VENDOR_ID, USB_PRODUCT_ID);
 USBD_DESC_LANG_DEFINE(usb_lang);
@@ -79,10 +79,6 @@ USBD_CONFIGURATION_DEFINE(usb_config, 0U, USB_MAX_POWER, &usb_config_desc);
 /*****************************************************************************
                        PRIVATE FUNCTION IMPLEMENTATIONS
 *****************************************************************************/
-/**
- * @brief Enter the Adafruit UF2 bootloader.
- * @note Writes the bootloader magic value to the last word of SRAM and performs a system reset.
- */
 static void bootloader_enter(void)
 {
     volatile uint32_t *const magic = (volatile uint32_t *)(SRAM_END_ADDRESS - sizeof(uint32_t));
@@ -91,10 +87,6 @@ static void bootloader_enter(void)
     sys_reboot(SYS_REBOOT_COLD);
 }
 
-/**
- * @brief Handle USB device notifications.
- * @note Activates the bootloader when the host sets the CDC ACM baud rate to 1200 baud.
- */
 static void usb_msg_callback(struct usbd_context *const ctx, const struct usbd_msg *const msg)
 {
     uint32_t baud_rate = 0U;
@@ -121,10 +113,6 @@ static void usb_msg_callback(struct usbd_context *const ctx, const struct usbd_m
     }
 }
 
-/**
- * @brief Initialize USB device descriptors.
- * @return 0 on success, negative errno on failure.
- */
 static int usb_descriptors_init(void)
 {
     int ret = 0;
@@ -154,10 +142,6 @@ static int usb_descriptors_init(void)
     return 0;
 }
 
-/**
- * @brief Initialize the USB device configuration.
- * @return 0 on success, negative errno on failure.
- */
 static int usb_configuration_init(void)
 {
     int ret = 0;
