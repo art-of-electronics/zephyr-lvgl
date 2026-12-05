@@ -3,6 +3,7 @@
 *****************************************************************************/
 #include <stdint.h>
 #include <math.h>
+#include <errno.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
@@ -16,6 +17,7 @@
 #include <display.h>
 #include <gui.h>
 #include <morph_ball.h>
+#include <performance.h>
 
 
 /*****************************************************************************
@@ -27,7 +29,7 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 #define FEEDBACK_DURATION_MS        (50U)
 #define FEEDBACK_FREQUENCY_HZ       (4500U)
 
-#define GUI_PROCESS_PERIOD_MS       (5U)
+#define GUI_PROCESS_PERIOD_MS       (2U)
 
 #define GRAVITY_SAMPLE_PERIOD_MS    (20U)
 #define GRAVITY_INPUT_SCALE         (9.80665f)
@@ -265,7 +267,7 @@ static void gravity_process(void)
         return;
     }
 
-    if (false == gravity_control.calibrated) {
+    if (true != gravity_control.calibrated) {
         return;
     }
 
@@ -277,6 +279,9 @@ static void gravity_process(void)
     gravity_control.previous_sample_tick = current_tick;
 
     ret = peripherals_acceleration_get(&acceleration);
+    if (-ENODATA == ret) {
+        return;
+    }
     if (0 != ret) {
         morph_ball_direction_set(0.0f, 0.0f);
         LOG_ERR("Acceleration read failed: %d", ret);
@@ -356,12 +361,20 @@ int main (void) {
         return ret;
     }
 
+    ret = performance_init();
+    if (0 != ret) {
+        LOG_ERR("Performance monitoring initialization failed: %d", ret);
+        return ret;
+    }
+
     while (true) {
         buttons_process();
         joystick_process();
         gravity_process();
         spring_process();
         gui_process();
+
+        performance_report();
 
         k_msleep(GUI_PROCESS_PERIOD_MS);
     }

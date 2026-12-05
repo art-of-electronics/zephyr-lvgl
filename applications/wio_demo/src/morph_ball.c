@@ -18,6 +18,7 @@
 
 #include <morph_ball.h>
 #include <theme.h>
+#include <performance.h>
 
 
 /*****************************************************************************
@@ -29,7 +30,7 @@ LOG_MODULE_REGISTER(morph_ball, LOG_LEVEL_INF);
 #define BALL_CORE_SIZE              (18)
 #define BALL_BORDER_WIDTH           (3)
 
-#define TIMER_PERIOD_MS             (20U)
+#define TIMER_PERIOD_MS             (16U)
 #define MAX_DELTA_TIME_MS           (100U)
 #define MILLISECONDS_PER_SECOND     (1000.0f)
 
@@ -363,6 +364,8 @@ static void movement_timer_handler(lv_timer_t *timer)
     physics_update(delta_time);
     collision_process();
     ball_position_update();
+
+    performance_animation_update();
 }
 
 

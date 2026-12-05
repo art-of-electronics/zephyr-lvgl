@@ -15,6 +15,7 @@
 #include <gui.h>
 #include <morph_ball.h>
 #include <theme.h>
+#include <performance.h>
 
 
 /*****************************************************************************
@@ -102,7 +103,7 @@ static void movement_area_create(void)
 static void mode_label_create(void)
 {
     mode_label = lv_label_create(screen);
-    
+
     lv_label_set_text(mode_label, "MODE: AUTO");
     lv_obj_set_style_text_color(mode_label, lv_color_hex(SAMUS_YELLOW), 0);
     lv_obj_set_style_text_font(mode_label, &lv_font_montserrat_14, 0);
@@ -143,7 +144,7 @@ int gui_init(void)
 
 void gui_process(void)
 {
-    (void)lv_timer_handler();
+    performance_lvgl_process();
 }
 
 void gui_mode_update(void)

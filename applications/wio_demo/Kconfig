@@ -1,0 +1,13 @@
+mainmenu "Wio Terminal Demo"
+
+source "Kconfig.zephyr"
+
+config PERFORMANCE_LOG_FULL
+    bool "Enable detailed performance logging"
+    depends on LOG
+    default n
+    help
+      Enable detailed LVGL processing, rendering, refresh
+      and flush wait timing statistics.
+
+      When disabled, only FPS and APS are reported.
