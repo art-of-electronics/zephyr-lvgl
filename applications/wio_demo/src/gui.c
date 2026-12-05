@@ -87,6 +87,7 @@ static void signature_create(void)
 static void movement_area_create(void)
 {
     movement_area = lv_obj_create(screen);
+
     lv_obj_remove_style_all(movement_area);
     lv_obj_set_size(movement_area, MOVEMENT_AREA_WIDTH, MOVEMENT_AREA_HEIGHT);
     lv_obj_set_style_bg_color(movement_area, lv_color_hex(CHOZO_DARK_BLUE), 0);
@@ -101,7 +102,7 @@ static void movement_area_create(void)
 static void mode_label_create(void)
 {
     mode_label = lv_label_create(screen);
-
+    
     lv_label_set_text(mode_label, "MODE: AUTO");
     lv_obj_set_style_text_color(mode_label, lv_color_hex(SAMUS_YELLOW), 0);
     lv_obj_set_style_text_font(mode_label, &lv_font_montserrat_14, 0);

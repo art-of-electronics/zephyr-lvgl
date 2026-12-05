@@ -50,6 +50,13 @@ LOG_MODULE_REGISTER(morph_ball, LOG_LEVEL_INF);
 #define GRAVITY_RESTITUTION         (0.65f)
 #define GRAVITY_STOP_SPEED          (3.0f)
 
+#define SPRING_GRAVITY              (800.0f)
+#define SPRING_JUMP_SPEED           (320.0f)
+#define SPRING_HORIZONTAL_SPEED     (150.0f)
+#define SPRING_MAX_FALL_SPEED       (400.0f)
+#define SPRING_RESTITUTION          (0.0f)
+#define SPRING_GROUND_TOLERANCE     (0.5f)
+
 
 /*****************************************************************************
                      PRIVATE STRUCTS / ENUMS / VARIABLES
@@ -76,7 +83,6 @@ static lv_obj_t *ball = NULL;
 static lv_timer_t *movement_timer = NULL;
 
 static uint32_t previous_tick = 0U;
-
 
 
 /*****************************************************************************
@@ -206,6 +212,32 @@ static void gravity_velocity_update(float delta_time)
     }
 }
 
+static float ground_position_get(void)
+{
+    float position = 0.0f;
+
+    position = (float)(lv_obj_get_content_height(movement_area) - BALL_SIZE);
+    if (0.0f > position) {
+        position = 0.0f;
+    }
+
+    return position;
+}
+
+static void spring_velocity_update(float delta_time)
+{
+    state.velocity_x = state.direction_x * SPRING_HORIZONTAL_SPEED;
+
+    if (true == morph_ball_is_grounded()) {
+        state.velocity_y = 0.0f;
+    } else {
+        state.velocity_y += SPRING_GRAVITY * delta_time;
+        if (SPRING_MAX_FALL_SPEED < state.velocity_y) {
+            state.velocity_y = SPRING_MAX_FALL_SPEED;
+        }
+    }
+}
+
 static void velocity_update(float delta_time)
 {
     float magnitude_squared = 0.0f;
@@ -214,7 +246,6 @@ static void velocity_update(float delta_time)
     switch (state.mode) {
     case MORPH_BALL_MODE_AUTO:
         break;
-
     case MORPH_BALL_MODE_JOYSTICK:
         magnitude_squared = (state.direction_x * state.direction_x) +
                             (state.direction_y * state.direction_y);
@@ -228,15 +259,15 @@ static void velocity_update(float delta_time)
             state.velocity_x /= magnitude;
             state.velocity_y /= magnitude;
         }
-
         state.velocity_x *= JOYSTICK_SPEED;
         state.velocity_y *= JOYSTICK_SPEED;
         break;
-
     case MORPH_BALL_MODE_GRAVITY:
         gravity_velocity_update(delta_time);
-    break;
+        break;
     case MORPH_BALL_MODE_SPRING_BALL:
+        spring_velocity_update(delta_time);
+        break;
     default:
         state.velocity_x = 0.0f;
         state.velocity_y = 0.0f;
@@ -262,6 +293,9 @@ static void collision_process(void)
         break;
     case MORPH_BALL_MODE_GRAVITY:
         restitution = GRAVITY_RESTITUTION;
+        break;
+    case MORPH_BALL_MODE_SPRING_BALL:
+        restitution = SPRING_RESTITUTION;
         break;
     case MORPH_BALL_MODE_JOYSTICK:
     default:
@@ -346,7 +380,6 @@ int morph_ball_init(lv_obj_t *const parent)
     }
 
     movement_area = parent;
-
     lv_obj_update_layout(movement_area);
 
     ball_create();
@@ -356,7 +389,6 @@ int morph_ball_init(lv_obj_t *const parent)
     }
 
     state.mode = MORPH_BALL_MODE_AUTO;
-
     state.velocity_x = AUTO_SPEED_X;
     state.velocity_y = AUTO_SPEED_Y;
 
@@ -366,7 +398,6 @@ int morph_ball_init(lv_obj_t *const parent)
     movement_timer = lv_timer_create(movement_timer_handler, TIMER_PERIOD_MS, NULL);
     if (NULL == movement_timer) {
         lv_obj_delete(ball);
-
         ball = NULL;
         movement_area = NULL;
         return -ENOMEM;
@@ -386,16 +417,11 @@ int morph_ball_mode_set(morph_ball_mode_t mode)
         return -EINVAL;
     }
 
-    if (MORPH_BALL_MODE_SPRING_BALL == mode) {
-        return -ENOTSUP;
-    }
-
     if (state.mode == mode) {
         return 0;
     }
 
     state.mode = mode;
-
     state.direction_x = 0.0f;
     state.direction_y = 0.0f;
 
@@ -437,4 +463,40 @@ void morph_ball_reset(void)
 
     collision_process();
     ball_position_update();
+}
+
+bool morph_ball_is_grounded(void)
+{
+    float ground_position = 0.0f;
+
+    if (NULL == movement_area) {
+        return false;
+    }
+
+    if (MORPH_BALL_MODE_SPRING_BALL != state.mode) {
+        return false;
+    }
+
+    ground_position = ground_position_get();
+    return ((state.y >= (ground_position - SPRING_GROUND_TOLERANCE)) &&
+            (0.0f <= state.velocity_y));
+}
+
+int morph_ball_jump(void)
+{
+    if (NULL == movement_timer) {
+        return -ENODEV;
+    }
+
+    if (MORPH_BALL_MODE_SPRING_BALL != state.mode) {
+        return -ENOTSUP;
+    }
+
+    if (true != morph_ball_is_grounded()) {
+        return -EBUSY;
+    }
+
+    state.velocity_y = -SPRING_JUMP_SPEED;
+
+    return 0;
 }

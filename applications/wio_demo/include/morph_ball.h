@@ -70,4 +70,16 @@ void morph_ball_direction_set(float x, float y);
  */
 void morph_ball_reset(void);
 
+/**
+ * @brief Trigger a Spring Ball jump.
+ * @return 0 on success, negative errno on failure.
+ */
+int morph_ball_jump(void);
+
+/**
+ * @brief Check whether the Morph Ball is grounded.
+ * @return true if the Morph Ball is grounded, false otherwise.
+ */
+bool morph_ball_is_grounded(void);
+
 #endif // MORPH_BALL_H

@@ -12,6 +12,7 @@
 #include <usb_bootloader.h>
 #include <backlight.h>
 #include <peripherals.h>
+#include <microphone.h>
 #include <display.h>
 #include <gui.h>
 #include <morph_ball.h>
@@ -22,7 +23,7 @@
 *****************************************************************************/
 LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
-#define BACKLIGHT_DEFAULT_PERCENT   (65U)
+#define BACKLIGHT_DEFAULT_PERCENT   (35U)
 #define FEEDBACK_DURATION_MS        (50U)
 #define FEEDBACK_FREQUENCY_HZ       (4500U)
 
@@ -35,6 +36,8 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
 #define GRAVITY_AXIS_X_SIGN         (-1.0f)
 #define GRAVITY_AXIS_Y_SIGN         (1.0f)
+
+#define SPRING_JUMP_FREQUENCY_HZ    (3000U)
 
 
 /*****************************************************************************
@@ -55,6 +58,7 @@ typedef struct {
 static gravity_control_t gravity_control = {0};
 
 static bool button_previous_states[PERIPHERALS_BUTTON_COUNT] = {false};
+
 
 /*****************************************************************************
                          PRIVATE FUNCTION DECLARATIONS
@@ -79,9 +83,9 @@ static void feedback_stop_handler(struct k_work *work)
     (void)peripherals_led_set(false);
 }
 
-static void feedback_start(void)
+static void feedback_start(uint32_t frequency)
 {
-    (void)peripherals_buzzer_start(FEEDBACK_FREQUENCY_HZ);
+    (void)peripherals_buzzer_start(frequency);
     (void)peripherals_led_set(true);
 
     (void)k_work_reschedule(&feedback_work, K_MSEC(FEEDBACK_DURATION_MS));
@@ -110,6 +114,30 @@ static int gravity_calibrate(void)
     return 0;
 }
 
+static bool spring_jump_process(void)
+{
+    int ret = 0;
+
+    ret = morph_ball_jump();
+    if (0 == ret) {
+        feedback_start(SPRING_JUMP_FREQUENCY_HZ);
+        return true;
+    }
+
+    return false;
+}
+
+static void spring_process(void)
+{
+    if (MORPH_BALL_MODE_SPRING_BALL != morph_ball_mode_get()) {
+        return;
+    }
+
+    if (true == microphone_event_get()) {
+        (void)spring_jump_process();
+    }
+}
+
 static void button_action_process(peripherals_button_t button)
 {
     int ret = 0;
@@ -117,6 +145,9 @@ static void button_action_process(peripherals_button_t button)
     switch (button) {
     case PERIPHERALS_BUTTON_1:
         ret = morph_ball_mode_set(MORPH_BALL_MODE_AUTO);
+        break;
+    case PERIPHERALS_BUTTON_2:
+        ret = morph_ball_mode_set(MORPH_BALL_MODE_SPRING_BALL);
         break;
     case PERIPHERALS_BUTTON_3:
         ret = gravity_calibrate();
@@ -136,6 +167,9 @@ static void button_action_process(peripherals_button_t button)
         return;
     }
 
+    microphone_enable(
+        MORPH_BALL_MODE_SPRING_BALL == morph_ball_mode_get());
+
     gui_mode_update();
 }
 
@@ -145,10 +179,14 @@ static void buttons_process(void)
 
     for (uint32_t i = 0U; i < PERIPHERALS_BUTTON_COUNT; i++) {
         pressed = peripherals_button_is_pressed((peripherals_button_t)i);
-
         if ((true == pressed) && (false == button_previous_states[i])) {
-            feedback_start();
-            button_action_process((peripherals_button_t)i);
+            if ((PERIPHERALS_JOYSTICK_UP == i) &&
+                (MORPH_BALL_MODE_SPRING_BALL == morph_ball_mode_get())) {
+                (void)spring_jump_process();
+            } else {
+                feedback_start(FEEDBACK_FREQUENCY_HZ);
+                button_action_process((peripherals_button_t)i);
+            }
         }
 
         button_previous_states[i] = pressed;
@@ -157,10 +195,13 @@ static void buttons_process(void)
 
 static void joystick_process(void)
 {
+    morph_ball_mode_t mode = morph_ball_mode_get();
+
     float direction_x = 0.0f;
     float direction_y = 0.0f;
 
-    if (MORPH_BALL_MODE_JOYSTICK != morph_ball_mode_get()) {
+    if ((MORPH_BALL_MODE_JOYSTICK != mode) &&
+        (MORPH_BALL_MODE_SPRING_BALL != mode)) {
         return;
     }
 
@@ -172,12 +213,14 @@ static void joystick_process(void)
         direction_x += 1.0f;
     }
 
-    if (true == peripherals_button_is_pressed(PERIPHERALS_JOYSTICK_UP)) {
-        direction_y -= 1.0f;
-    }
+    if (MORPH_BALL_MODE_JOYSTICK == mode) {
+        if (true == peripherals_button_is_pressed(PERIPHERALS_JOYSTICK_UP)) {
+            direction_y -= 1.0f;
+        }
 
-    if (true == peripherals_button_is_pressed(PERIPHERALS_JOYSTICK_DOWN)) {
-        direction_y += 1.0f;
+        if (true == peripherals_button_is_pressed(PERIPHERALS_JOYSTICK_DOWN)) {
+            direction_y += 1.0f;
+        }
     }
 
     morph_ball_direction_set(direction_x, direction_y);
@@ -317,6 +360,7 @@ int main (void) {
         buttons_process();
         joystick_process();
         gravity_process();
+        spring_process();
         gui_process();
 
         k_msleep(GUI_PROCESS_PERIOD_MS);

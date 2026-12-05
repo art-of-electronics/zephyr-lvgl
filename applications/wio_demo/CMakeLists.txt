@@ -10,6 +10,7 @@ target_sources(app PRIVATE
     src/usb_bootloader.c
     src/backlight.c
     src/peripherals.c
+    src/microphone.c
     src/display.c
     src/gui.c
     src/morph_ball.c
