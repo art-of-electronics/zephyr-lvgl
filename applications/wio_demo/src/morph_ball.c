@@ -64,6 +64,12 @@ LOG_MODULE_REGISTER(morph_ball, LOG_LEVEL_INF);
 /*****************************************************************************
                      PRIVATE STRUCTS / ENUMS / VARIABLES
 *****************************************************************************/
+#define BALL_RADIUS             ((float)BALL_SIZE / 2.0f)
+
+#define ROTATION_FULL           (3600.0f)
+#define ROTATION_RAD_TO_DEG10   (572.957795f)
+#define ROTATION_PER_PIXEL      (ROTATION_RAD_TO_DEG10 / BALL_RADIUS)
+
 typedef struct {
     float x;
     float y;
@@ -73,6 +79,8 @@ typedef struct {
 
     float direction_x;
     float direction_y;
+
+    float rotation;
 
     morph_ball_mode_t mode;
 } morph_ball_state_t;
@@ -108,6 +116,27 @@ static float value_clamp(float value, float minimum, float maximum)
     return value;
 }
 
+static void ball_rotation_update(float delta_x)
+{
+    if (MORPH_BALL_MODE_AUTO == state.mode) {
+        return;
+    }
+
+    if (0.0f == delta_x) {
+        return;
+    }
+
+    state.rotation += delta_x * ROTATION_PER_PIXEL;
+    while (ROTATION_FULL <= state.rotation) {
+        state.rotation -= ROTATION_FULL;
+    }
+    while (0.0f > state.rotation) {
+        state.rotation += ROTATION_FULL;
+    }
+
+    lv_image_set_rotation(ball, (int32_t)state.rotation);
+}
+
 static void ball_create(void)
 {
     ball = lv_image_create(movement_area);
@@ -116,6 +145,9 @@ static void ball_create(void)
     lv_obj_set_scrollable(ball, false);
 
     lv_image_set_src(ball, &metroid);
+
+    lv_image_set_pivot(ball, BALL_SIZE / 2, BALL_SIZE / 2);
+    lv_image_set_antialias(ball, true);
 }
 
 static void ball_appearance_update(void)
@@ -144,6 +176,9 @@ static void ball_appearance_update(void)
     }
 
     lv_image_set_src(ball, image);
+
+    state.rotation = 0.0f;
+    lv_image_set_rotation(ball, 0);
 }
 
 static void ball_position_update(void)
@@ -334,6 +369,7 @@ static void movement_timer_handler(lv_timer_t *timer)
     uint32_t elapsed_ms = current_tick - previous_tick;
 
     float delta_time = 0.0f;
+    float previous_x = state.x;
 
     ARG_UNUSED(timer);
 
@@ -349,6 +385,7 @@ static void movement_timer_handler(lv_timer_t *timer)
     physics_update(delta_time);
     collision_process();
     ball_position_update();
+    ball_rotation_update(state.x - previous_x);
 
     performance_animation_update();
 }
@@ -448,6 +485,9 @@ void morph_ball_reset(void)
 
     state.x = (float)(lv_obj_get_content_width(movement_area) - BALL_SIZE) / 2.0f;
     state.y = (float)(lv_obj_get_content_height(movement_area) - BALL_SIZE) / 2.0f;
+
+    state.rotation = 0.0f;
+    lv_image_set_rotation(ball, 0);
 
     collision_process();
     ball_position_update();

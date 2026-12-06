@@ -1,3 +1,8 @@
+/**
+ * @file morph_ball_assets.h
+ * @brief Assets collection for UI.
+ */
+
 #ifndef MORPH_BALL_ASSETS_H
 #define MORPH_BALL_ASSETS_H
 
