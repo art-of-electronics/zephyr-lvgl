@@ -70,6 +70,12 @@ LOG_MODULE_REGISTER(morph_ball, LOG_LEVEL_INF);
 #define ROTATION_RAD_TO_DEG10   (572.957795f)
 #define ROTATION_PER_PIXEL      (ROTATION_RAD_TO_DEG10 / BALL_RADIUS)
 
+#define METROID_PULSE_PERIOD_MS (1200U)
+#define METROID_PULSE_AMPLITUDE (13.0f)
+#define METROID_SCALE_DEFAULT   (256U)
+
+#define TWO_PI                  (6.283185307f)
+
 typedef struct {
     float x;
     float y;
@@ -81,6 +87,7 @@ typedef struct {
     float direction_y;
 
     float rotation;
+    uint32_t pulse_elapsed_ms;
 
     morph_ball_mode_t mode;
 } morph_ball_state_t;
@@ -116,17 +123,30 @@ static float value_clamp(float value, float minimum, float maximum)
     return value;
 }
 
-static void ball_rotation_update(float delta_x)
+static void ball_rotation_update(float delta_x, float delta_y)
 {
+    float distance = 0.0f;
+
     if (MORPH_BALL_MODE_AUTO == state.mode) {
         return;
     }
 
-    if (0.0f == delta_x) {
+    if (MORPH_BALL_MODE_SPRING_BALL == state.mode) {
+        distance = delta_x;
+    } else {
+        distance = sqrtf(delta_x * delta_x + delta_y * delta_y);
+
+        if ((0.0f > delta_x) ||
+            ((0.0f == delta_x) && (0.0f > delta_y))) {
+            distance = -distance;
+        }
+    }
+
+    if (0.0f == distance) {
         return;
     }
 
-    state.rotation += delta_x * ROTATION_PER_PIXEL;
+    state.rotation += distance * ROTATION_PER_PIXEL;
     while (ROTATION_FULL <= state.rotation) {
         state.rotation -= ROTATION_FULL;
     }
@@ -148,6 +168,31 @@ static void ball_create(void)
 
     lv_image_set_pivot(ball, BALL_SIZE / 2, BALL_SIZE / 2);
     lv_image_set_antialias(ball, true);
+}
+
+static void metroid_pulse_update(uint32_t elapsed_ms)
+{
+    float phase = 0.0f;
+    float pulse = 0.0f;
+
+    uint32_t scale = METROID_SCALE_DEFAULT;
+
+    if (MORPH_BALL_MODE_AUTO != state.mode) {
+        return;
+    }
+
+    state.pulse_elapsed_ms += elapsed_ms;
+    if (METROID_PULSE_PERIOD_MS <= state.pulse_elapsed_ms) {
+        state.pulse_elapsed_ms %= METROID_PULSE_PERIOD_MS;
+    }
+
+    phase = TWO_PI * (float)state.pulse_elapsed_ms /
+            (float)METROID_PULSE_PERIOD_MS;
+    pulse = sinf(phase) * METROID_PULSE_AMPLITUDE;
+    scale = (uint32_t)roundf((float)METROID_SCALE_DEFAULT + pulse);
+    if (scale != lv_image_get_scale(ball)) {
+        lv_image_set_scale(ball, scale);
+    }
 }
 
 static void ball_appearance_update(void)
@@ -179,6 +224,9 @@ static void ball_appearance_update(void)
 
     state.rotation = 0.0f;
     lv_image_set_rotation(ball, 0);
+
+    lv_image_set_rotation(ball, 0);
+    lv_image_set_scale(ball, METROID_SCALE_DEFAULT);
 }
 
 static void ball_position_update(void)
@@ -370,6 +418,7 @@ static void movement_timer_handler(lv_timer_t *timer)
 
     float delta_time = 0.0f;
     float previous_x = state.x;
+    float previous_y = state.y;
 
     ARG_UNUSED(timer);
 
@@ -385,7 +434,11 @@ static void movement_timer_handler(lv_timer_t *timer)
     physics_update(delta_time);
     collision_process();
     ball_position_update();
-    ball_rotation_update(state.x - previous_x);
+    if (MORPH_BALL_MODE_AUTO == state.mode) {
+        metroid_pulse_update(elapsed_ms);
+    } else {
+        ball_rotation_update((state.x - previous_x), (state.y - previous_y));
+    }
 
     performance_animation_update();
 }
