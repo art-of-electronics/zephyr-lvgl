@@ -20,6 +20,8 @@
 #include <theme.h>
 #include <performance.h>
 
+#include <morph_ball_assets.h>
+
 
 /*****************************************************************************
                           PRIVATE DEFINES / MACROS
@@ -108,57 +110,40 @@ static float value_clamp(float value, float minimum, float maximum)
 
 static void ball_create(void)
 {
-    lv_obj_t *core = NULL;
-
-    ball = lv_obj_create(movement_area);
+    ball = lv_image_create(movement_area);
 
     lv_obj_remove_style_all(ball);
     lv_obj_set_scrollable(ball, false);
 
-    lv_obj_set_size(ball, BALL_SIZE, BALL_SIZE);
-    lv_obj_set_style_radius(ball, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(ball, lv_color_hex(SAMUS_BLUE), 0);
-    lv_obj_set_style_bg_opa(ball, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(ball, BALL_BORDER_WIDTH, 0);
-    lv_obj_set_style_border_color(ball, lv_color_hex(SAMUS_GREEN), 0);
-
-    // Morph Ball energy core
-    core = lv_obj_create(ball);
-    lv_obj_remove_style_all(core);
-    lv_obj_set_scrollable(core, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(core, BALL_CORE_SIZE, BALL_CORE_SIZE);
-    lv_obj_set_style_radius(core, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(core, lv_color_hex(DARK_SAMUS_BLUE), 0);
-    lv_obj_set_style_bg_opa(core, LV_OPA_COVER, 0);
-    lv_obj_center(core);
+    lv_image_set_src(ball, &metroid);
 }
 
 static void ball_appearance_update(void)
 {
-    uint32_t body_color = SAMUS_BLUE;
-    uint32_t border_color = SAMUS_GREEN;
+    const lv_image_dsc_t *image = &metroid;
 
     if (NULL == ball) {
         return;
     }
 
     switch (state.mode) {
+    case MORPH_BALL_MODE_AUTO:
+        image = &metroid;
+        break;
+    case MORPH_BALL_MODE_JOYSTICK:
+        image = &morph_ball_fusion;
+        break;
     case MORPH_BALL_MODE_GRAVITY:
-        body_color = SAMUS_PURPLE;
-        border_color = SAMUS_YELLOW;
+        image = &morph_ball_gravity;
         break;
     case MORPH_BALL_MODE_SPRING_BALL:
-        body_color = SAMUS_VARIA_ORANGE;
-        border_color = SAMUS_RED;
+        image = &morph_ball_varia;
         break;
-    case MORPH_BALL_MODE_AUTO:
-    case MORPH_BALL_MODE_JOYSTICK:
     default:
         break;
     }
 
-    lv_obj_set_style_bg_color(ball, lv_color_hex(body_color), 0);
-    lv_obj_set_style_border_color(ball, lv_color_hex(border_color), 0);
+    lv_image_set_src(ball, image);
 }
 
 static void ball_position_update(void)

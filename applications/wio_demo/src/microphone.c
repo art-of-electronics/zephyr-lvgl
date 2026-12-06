@@ -68,10 +68,6 @@ static atomic_t reset_requested = ATOMIC_INIT(0);
 /*****************************************************************************
                        PRIVATE FUNCTION IMPLEMENTATIONS
 *****************************************************************************/
-/**
- * @brief Reset the microphone measurement window.
- * @param[in] current_tick Current system uptime in milliseconds.
- */
 static void microphone_window_reset(uint32_t current_tick)
 {
     state.minimum = MICROPHONE_ADC_MAX;
@@ -81,17 +77,12 @@ static void microphone_window_reset(uint32_t current_tick)
     state.valid = false;
 }
 
-/**
- * @brief Process a microphone ADC sample.
- * @param[in] sample Raw ADC sample.
- * @param[in] current_tick Current system uptime in milliseconds.
- */
 static void microphone_sample_process(uint16_t sample, uint32_t current_tick)
 {
     uint16_t amplitude = 0U;
     uint32_t elapsed_ms = 0U;
 
-    if (false == state.valid) {
+    if (true != state.valid) {
         state.window_start = current_tick;
         state.valid = true;
     }
@@ -131,13 +122,6 @@ static void microphone_sample_process(uint16_t sample, uint32_t current_tick)
     microphone_window_reset(current_tick);
 }
 
-/**
- * @brief Execute periodic microphone sampling and event detection.
- *
- * @param[in] arg1 Unused thread argument.
- * @param[in] arg2 Unused thread argument.
- * @param[in] arg3 Unused thread argument.
- */
 static void microphone_thread(void *arg1, void *arg2, void *arg3)
 {
     uint16_t sample = 0U;

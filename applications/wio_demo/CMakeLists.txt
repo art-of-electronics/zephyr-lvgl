@@ -15,4 +15,8 @@ target_sources(app PRIVATE
     src/gui.c
     src/morph_ball.c
     src/performance.c
+    assets/metroid.c
+    assets/morph_ball_fusion.c
+    assets/morph_ball_gravity.c
+    assets/morph_ball_varia.c
 )

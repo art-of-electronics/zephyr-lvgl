@@ -28,8 +28,6 @@ LOG_MODULE_REGISTER(gui, LOG_LEVEL_INF);
 #define TITLE_OFFSET_Y      (12)
 #define SIGNATURE_OFFSET_Y  (-8)
 
-#define BALL_SIZE           (48)
-
 #define MOVEMENT_AREA_WIDTH         (304)
 #define MOVEMENT_AREA_HEIGHT        (156)
 #define MOVEMENT_AREA_OFFSET_Y      (15)
@@ -43,8 +41,9 @@ LOG_MODULE_REGISTER(gui, LOG_LEVEL_INF);
 *****************************************************************************/
 static lv_obj_t *screen = NULL;
 
-static lv_obj_t *movement_area = NULL;
+static lv_obj_t *title_label = NULL;
 static lv_obj_t *mode_label = NULL;
+static lv_obj_t *movement_area = NULL;
 
 
 /*****************************************************************************
@@ -63,23 +62,20 @@ static void screen_create(void)
     lv_obj_set_scrollable(screen, false);
 }
 
-
 static void title_create(void)
 {
-    lv_obj_t *label = lv_label_create(screen);
+    title_label = lv_label_create(screen);
 
-    lv_label_set_text(label, "MORPH BALL");
-    lv_obj_set_style_text_color(label, lv_color_hex(SAMUS_BLUE), 0);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_20, 0);
-    lv_obj_align(label, LV_ALIGN_TOP_MID, 0, TITLE_OFFSET_Y);
+    lv_obj_set_style_text_font(title_label, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(title_label, lv_color_hex(SAMUS_GREEN), 0);
+    lv_obj_align(title_label, LV_ALIGN_TOP_MID, 0, TITLE_OFFSET_Y);
 }
-
 
 static void signature_create(void)
 {
     lv_obj_t *label = lv_label_create(screen);
 
-    lv_label_set_text(label, "@_art_of_ecelctronics_");
+    lv_label_set_text(label, "@_art_of_electronics_");
     lv_obj_set_style_text_color(label, lv_color_hex(CHOZO_GOLD), 0);
     lv_obj_set_style_text_font(label, &lv_font_montserrat_16, 0);
     lv_obj_align(label, LV_ALIGN_BOTTOM_MID, 0, SIGNATURE_OFFSET_Y);
@@ -104,7 +100,6 @@ static void mode_label_create(void)
 {
     mode_label = lv_label_create(screen);
 
-    lv_label_set_text(mode_label, "MODE: AUTO");
     lv_obj_set_style_text_color(mode_label, lv_color_hex(SAMUS_YELLOW), 0);
     lv_obj_set_style_text_font(mode_label, &lv_font_montserrat_14, 0);
     lv_obj_align(mode_label, LV_ALIGN_TOP_MID, 0, MODE_LABEL_OFFSET_Y);
@@ -138,6 +133,8 @@ int gui_init(void)
         return ret;
     }
 
+    gui_mode_update();
+
     LOG_INF("GUI initialized");
     return 0;
 }
@@ -149,28 +146,39 @@ void gui_process(void)
 
 void gui_mode_update(void)
 {
-    const char *text = "MODE: UNKNOWN";
+    const char *title = NULL;
+    const char *mode = NULL;
 
-    if (NULL == mode_label) {
-        return;
-    }
+    uint32_t accent_color = SAMUS_GREEN;
 
     switch (morph_ball_mode_get()) {
     case MORPH_BALL_MODE_AUTO:
-        text = "MODE: AUTO";
+        title = "CONTAINMENT CHAMBER";
+        mode = "MODE: AUTO";
+        accent_color = SAMUS_GREEN;
         break;
     case MORPH_BALL_MODE_JOYSTICK:
-        text = "MODE: JOYSTICK";
+        title = "FUSION MORPH BALL";
+        mode = "MODE: JOYSTICK";
+        accent_color = SAMUS_BLUE;
         break;
     case MORPH_BALL_MODE_GRAVITY:
-        text = "MODE: GRAVITY";
+        title = "GRAVITY MORPH BALL";
+        mode = "MODE: GRAVITY";
+        accent_color = SAMUS_PURPLE;
         break;
     case MORPH_BALL_MODE_SPRING_BALL:
-        text = "MODE: SPRING BALL";
+        title = "VARIA MORPH BALL";
+        mode = "MODE: SPRING BALL";
+        accent_color = SAMUS_VARIA_ORANGE;
         break;
     default:
-        break;
+        return;
     }
 
-    lv_label_set_text(mode_label, text);
+    lv_label_set_text(title_label, title);
+    lv_label_set_text(mode_label, mode);
+
+    lv_obj_set_style_text_color(title_label, lv_color_hex(accent_color), 0);
+    lv_obj_set_style_border_color(movement_area, lv_color_hex(accent_color), 0);
 }

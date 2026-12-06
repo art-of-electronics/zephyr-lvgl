@@ -53,10 +53,6 @@ static uint32_t off_time_us = 0U;
 /*****************************************************************************
                        PRIVATE FUNCTION IMPLEMENTATIONS
 *****************************************************************************/
-/**
- * @brief Handle software PWM phase transitions.
- * @param timer Backlight PWM timer.
- */
 static void backlight_timer_callback(struct k_timer *timer)
 {
     uint32_t duration_us = 0U;
