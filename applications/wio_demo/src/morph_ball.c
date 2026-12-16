@@ -60,10 +60,6 @@ LOG_MODULE_REGISTER(morph_ball, LOG_LEVEL_INF);
 #define SPRING_RESTITUTION          (0.0f)
 #define SPRING_GROUND_TOLERANCE     (0.5f)
 
-
-/*****************************************************************************
-                     PRIVATE STRUCTS / ENUMS / VARIABLES
-*****************************************************************************/
 #define BALL_RADIUS             ((float)BALL_SIZE / 2.0f)
 
 #define ROTATION_FULL           (3600.0f)
@@ -76,6 +72,10 @@ LOG_MODULE_REGISTER(morph_ball, LOG_LEVEL_INF);
 
 #define TWO_PI                  (6.283185307f)
 
+
+/*****************************************************************************
+                     PRIVATE STRUCTS / ENUMS / VARIABLES
+*****************************************************************************/
 typedef struct {
     float x;
     float y;
