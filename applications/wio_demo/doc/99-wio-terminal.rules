@@ -1,0 +1,5 @@
+# Wio Terminal - Zephyr application
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2fe3", ATTRS{idProduct}=="0004", SYMLINK+="ttyACM_wio_terminal"
+
+# Wio Terminal - UF2 bootloader
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2886", ATTRS{idProduct}=="002d", SYMLINK+="ttyACM_wio_terminal"
