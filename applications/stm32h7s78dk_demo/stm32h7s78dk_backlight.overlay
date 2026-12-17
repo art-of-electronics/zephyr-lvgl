@@ -1,0 +1,17 @@
+&ltdc {
+    /delete-property/ bl-ctrl-gpios;
+};
+
+&lptim1 {
+    compatible = "zephyr,stm32-lptim-backlight";
+    status = "okay";
+
+    clocks = <&rcc STM32_CLOCK(APB1, 9)>,
+             <&rcc STM32_SRC_PCLK1 LPTIM1_SEL(0)>;
+
+    pinctrl-0 = <&lptim1_ch2_pg15>;
+    pinctrl-names = "default";
+
+    backlight-gpios = <&gpiog 15 GPIO_ACTIVE_HIGH>;
+    st,prescaler = <8>;
+};
