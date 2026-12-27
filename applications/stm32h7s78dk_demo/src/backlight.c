@@ -77,7 +77,7 @@ static int backlight_set_compare(uint32_t compare)
     LL_LPTIM_ClearFlag_CMP2OK(BACKLIGHT_TIMER);
     LL_LPTIM_OC_SetCompareCH2(BACKLIGHT_TIMER, compare);
 
-    if (!WAIT_FOR(LL_LPTIM_IsActiveFlag_CMP2OK(BACKLIGHT_TIMER), BACKLIGHT_TIMEOUT_US, k_busy_wait(1))) {
+    if (true != WAIT_FOR(LL_LPTIM_IsActiveFlag_CMP2OK(BACKLIGHT_TIMER), BACKLIGHT_TIMEOUT_US, k_busy_wait(1))) {
         return -ETIMEDOUT;
     }
 
@@ -93,45 +93,45 @@ int backlight_init(void)
     uint32_t clock_rate;
     int ret;
 
-    if (initialized) {
+    if (true == initialized) {
         return 0;
     }
 
-    if (!gpio_is_ready_dt(&backlight_gpio) ||
-        !device_is_ready(clock_dev) ||
-        !device_is_ready(backlight_reset.dev)) {
+    if ((true != gpio_is_ready_dt(&backlight_gpio)) ||
+        (true != device_is_ready(clock_dev)) ||
+        (true != device_is_ready(backlight_reset.dev))) {
         return -ENODEV;
     }
 
     // Keep the backlight disabled during initialization.
     ret = gpio_pin_configure_dt(&backlight_gpio, GPIO_OUTPUT_INACTIVE);
-    if (ret < 0) {
+    if (0 > ret) {
         return ret;
     }
 
     ret = clock_control_on(clock_dev, (clock_control_subsys_t)&backlight_clocks[0]);
-    if (ret < 0) {
+    if (0 > ret) {
         return ret;
     }
 
     ret = clock_control_configure(clock_dev, (clock_control_subsys_t)&backlight_clocks[1], NULL);
-    if (ret < 0) {
+    if (0 > ret) {
         return ret;
     }
 
     ret = clock_control_get_rate(clock_dev, (clock_control_subsys_t)&backlight_clocks[0], &clock_rate);
-    if (ret < 0) {
+    if (0 > ret) {
         return ret;
     }
 
     period_ticks = DIV_ROUND_CLOSEST(clock_rate, BACKLIGHT_PRESCALER * BACKLIGHT_PWM_HZ);
 
-    if ((period_ticks < BACKLIGHT_MAX_LEVEL) || (period_ticks > 65536U)) {
+    if ((BACKLIGHT_MAX_LEVEL > period_ticks) || (65536U < period_ticks)) {
         return -ERANGE;
     }
 
     ret = reset_line_toggle_dt(&backlight_reset);
-    if (ret < 0) {
+    if (0 > ret) {
         return ret;
     }
 
@@ -153,13 +153,13 @@ int backlight_init(void)
     LL_LPTIM_ClearFlag_ARROK(BACKLIGHT_TIMER);
     LL_LPTIM_SetAutoReload(BACKLIGHT_TIMER, period_ticks - 1U);
 
-    if (!WAIT_FOR(LL_LPTIM_IsActiveFlag_ARROK(BACKLIGHT_TIMER), BACKLIGHT_TIMEOUT_US, k_busy_wait(1))) {
+    if (true != WAIT_FOR(LL_LPTIM_IsActiveFlag_ARROK(BACKLIGHT_TIMER), BACKLIGHT_TIMEOUT_US, k_busy_wait(1))) {
         LL_LPTIM_Disable(BACKLIGHT_TIMER);
         return -ETIMEDOUT;
     }
 
     ret = backlight_set_compare(0U);
-    if (ret < 0) {
+    if (0 > ret) {
         LL_LPTIM_Disable(BACKLIGHT_TIMER);
         return ret;
     }
@@ -185,19 +185,19 @@ int backlight_set_brightness(uint8_t percent)
     uint32_t pulse;
     int ret;
 
-    if (!initialized) {
+    if (true != initialized) {
         return -ENODEV;
     }
 
-    if (percent > BACKLIGHT_MAX_LEVEL) {
+    if (BACKLIGHT_MAX_LEVEL < percent) {
         return -EINVAL;
     }
 
     // Handle exact 0% and 100% using a static GPIO level.
-    if (percent == 0U || percent == BACKLIGHT_MAX_LEVEL) {
-        ret = gpio_pin_configure_dt(&backlight_gpio, 
+    if ((0U == percent) || (BACKLIGHT_MAX_LEVEL == percent)) {
+        ret = gpio_pin_configure_dt(&backlight_gpio,
                                     (percent == 0U) ? (GPIO_OUTPUT_INACTIVE) : (GPIO_OUTPUT_ACTIVE));
-        if (ret < 0) {
+        if (0 > ret) {
             return ret;
         }
         pwm_active = false;
@@ -205,19 +205,19 @@ int backlight_set_brightness(uint8_t percent)
         pulse = (period_ticks * percent) / BACKLIGHT_MAX_LEVEL;
 
         ret = backlight_set_compare(pulse - 1U);
-        if (ret < 0) {
+        if (0 > ret) {
             // Prevent further writes after synchronization failure.
             initialized = false;
             gpio_pin_configure_dt(&backlight_gpio, GPIO_OUTPUT_INACTIVE);
             return ret;
         }
 
-        if (!pwm_active) {
+        if (true != pwm_active) {
             // Allow the preloaded compare value to become active.
             k_sleep(K_MSEC(2));
 
             ret = pinctrl_apply_state(PINCTRL_DT_DEV_CONFIG_GET(BACKLIGHT_NODE), PINCTRL_STATE_DEFAULT);
-            if (ret < 0) {
+            if (0 > ret) {
                 return ret;
             }
 

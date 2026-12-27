@@ -15,3 +15,12 @@
     backlight-gpios = <&gpiog 15 GPIO_ACTIVE_HIGH>;
     st,prescaler = <8>;
 };
+
+/* B2 (PC13) is active high per ST UM3289, section 8.8. */
+&user_button {
+    gpios = <&gpioc 13 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+};
+
+&{/gpio_keys} {
+    debounce-interval-ms = <8>;
+};

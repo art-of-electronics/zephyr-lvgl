@@ -6,7 +6,6 @@
 #ifndef GUI_H
 #define GUI_H
 
-
 /*****************************************************************************
                                     INCLUDES
 *****************************************************************************/
@@ -22,5 +21,10 @@
  * @brief Initialize the graphical user interface.
  */
 void gui_init(void);
+
+/**
+ * @brief Toggle the active animation mode.
+ */
+void gui_toggle_mode(void);
 
 #endif // GUI_H

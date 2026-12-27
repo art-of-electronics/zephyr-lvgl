@@ -24,6 +24,7 @@
 #define DARK_SAMUS_ARMOR	(0x142B5AU)
 
 #define CHOZO_DARK_BLUE     (0x07101BU)
+#define CHAMBER_GRADIENT    (0x142B40U)
 #define CHOZO_GOLD          (0xB89B5EU)
 
 

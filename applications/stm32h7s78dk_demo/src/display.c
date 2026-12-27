@@ -49,12 +49,12 @@ int display_init(void)
     struct display_capabilities capabilities;
     int ret;
 
-    if (!device_is_ready(display_dev)) {
+    if (true != device_is_ready(display_dev)) {
         LOG_ERR("Display device not ready");
         return -ENODEV;
     }
 
-    if (lv_display_get_default() == NULL) {
+    if (NULL == lv_display_get_default()) {
         LOG_ERR("LVGL display not initialized");
         return -ENODEV;
     }
@@ -68,7 +68,7 @@ int display_init(void)
     LOG_INF("LVGL color depth: %u bpp", (unsigned int)lv_color_format_get_bpp(color_format));
 
     ret = backlight_init();
-    if (ret < 0) {
+    if (0 > ret) {
         return ret;
     }
 
@@ -77,12 +77,12 @@ int display_init(void)
     lv_refr_now(lv_display_get_default());
 
     ret = display_blanking_off(display_dev);
-    if (ret < 0 && ret != -ENOSYS) {
+    if ((0 > ret) && (-ENOSYS != ret)) {
         return ret;
     }
 
     ret = backlight_set_brightness(DEFAULT_BRIGHTNESS);
-    if (ret < 0) {
+    if (0 > ret) {
         return ret;
     }
 
