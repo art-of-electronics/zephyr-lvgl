@@ -29,7 +29,7 @@ LOG_MODULE_REGISTER(gui, LOG_LEVEL_INF);
 #define PRINT_PERFORMANCE   (true)
 #define GRADIENT_BG         (true)
 
-#define ANIMATION_PERIOD_MS (2U)
+#define ANIMATION_PERIOD_MS (1U)
 #define MAX_ELAPSED_MS      (100U)
 #define CHAMBER_MARGIN      (12)
 #define HEADER_HEIGHT       (68)
@@ -78,10 +78,10 @@ static void set_mode(gui_mode_t mode)
     last_update_ms = lv_tick_get();
 
     lv_label_set_text(title_label, (mode == GUI_MODE_METROID) ?
-                                  ("CONTAINMENT CHAMBER") : ("STM32H7S78 DEMO"));
-    
+                                   ("CONTAINMENT CHAMBER") : ("STM32H7S78 DEMO"));
     lv_label_set_text(mode_label, (mode == GUI_MODE_METROID) ?
                                   ("MODE 1: METROID") : ("MODE 2: MORPH BALL"));
+
     LOG_INF("Mode: %s", (mode == GUI_MODE_METROID) ? ("Metroid") : ("Morph Ball"));
 }
 
@@ -129,8 +129,7 @@ void gui_init(void)
     lv_obj_t *chamber = lv_obj_create(screen);
     lv_obj_remove_style_all(chamber);
     lv_obj_set_scrollable(chamber, false);
-    lv_obj_set_size(chamber, width - 2 * CHAMBER_MARGIN,
-                    height - HEADER_HEIGHT - FOOTER_HEIGHT);
+    lv_obj_set_size(chamber, width - 2 * CHAMBER_MARGIN, height - HEADER_HEIGHT - FOOTER_HEIGHT);
     lv_obj_set_pos(chamber, CHAMBER_MARGIN, HEADER_HEIGHT);
     lv_obj_set_style_bg_color(chamber, lv_color_hex(CHOZO_DARK_BLUE), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(chamber, LV_OPA_COVER, LV_PART_MAIN);
@@ -160,8 +159,7 @@ void gui_init(void)
                        (unsigned int)KERNEL_VERSION_MINOR,
                        (unsigned int)lv_version_major(),
                        (unsigned int)lv_version_minor());
-        lv_obj_t *signature = create_label(screen, version_text,
-                                           &lv_font_montserrat_14, DARK_SAMUS_BLUE);
+        lv_obj_t *signature = create_label(screen, version_text, &lv_font_montserrat_14, DARK_SAMUS_BLUE);
         lv_obj_align(signature, LV_ALIGN_BOTTOM_MID, 0, -10);
     }
 
@@ -185,6 +183,5 @@ void gui_init(void)
 
 void gui_toggle_mode(void)
 {
-    set_mode((current_mode == GUI_MODE_METROID) ?
-             (GUI_MODE_MORPH_BALL) : (GUI_MODE_METROID));
+    set_mode((current_mode == GUI_MODE_METROID) ? (GUI_MODE_MORPH_BALL) : (GUI_MODE_METROID));
 }
