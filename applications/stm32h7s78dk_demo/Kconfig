@@ -1,0 +1,12 @@
+mainmenu "STM32H7S78-DK Morph Ball Demo"
+
+source "Kconfig.zephyr"
+
+config APP_BACKLIGHT
+    bool "LCD backlight control"
+    default y
+    select GPIO
+    select PINCTRL
+    select CLOCK_CONTROL
+    select RESET
+    select USE_STM32_LL_LPTIM
